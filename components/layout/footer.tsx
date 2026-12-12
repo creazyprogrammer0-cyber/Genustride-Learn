@@ -3,7 +3,7 @@
 import React, {useState, useEffect} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {X, Mail, ShieldCheck, FileText, Compass} from 'lucide-react';
+import {X, ShieldCheck, FileText} from 'lucide-react';
 import {SUBJECT_CATEGORIES, LEARNING_STAGES} from '@/lib/design-tokens';
 import {Button} from '@/components/ui/button';
 import {KickerLabel} from '@/components/ui/badge-label';
@@ -12,18 +12,11 @@ export interface FooterProps {
   onSelectSection?: (sectionId: string, label?: string) => void;
 }
 
-type InfoModalType = 'privacy' | 'terms' | 'contact' | 'about' | null;
+type InfoModalType = 'privacy' | 'terms' | null;
 
 export function Footer({onSelectSection}: FooterProps) {
   const router = useRouter();
   const [activeInfoModal, setActiveInfoModal] = useState<InfoModalType>(null);
-  const [contactSubmitted, setContactSubmitted] = useState(false);
-  const [contactForm, setContactForm] = useState({
-    name: '',
-    role: 'Student / Learner',
-    email: '',
-    message: '',
-  });
 
   useEffect(() => {
     if (!activeInfoModal) return;
@@ -319,7 +312,7 @@ export function Footer({onSelectSection}: FooterProps) {
         </div>
       </footer>
 
-      {/* Accessible Modal for Privacy Policy, Terms of Use, About & Contact */}
+      {/* Accessible Modal for Privacy Policy & Terms of Use */}
       {activeInfoModal && (
         <div
           role="dialog"
@@ -337,11 +330,7 @@ export function Footer({onSelectSection}: FooterProps) {
                   label={
                     activeInfoModal === 'privacy'
                       ? 'PRIVACY POLICY'
-                      : activeInfoModal === 'terms'
-                        ? 'TERMS OF USE'
-                        : activeInfoModal === 'about'
-                          ? 'ABOUT GENUSTRIDE LEARN'
-                          : 'CONTACT US'
+                      : 'TERMS OF USE'
                   }
                   tone="primary"
                 />
@@ -356,18 +345,6 @@ export function Footer({onSelectSection}: FooterProps) {
                     <>
                       <FileText className="w-5 h-5 text-[#315BE8]" />
                       <span>Terms of Use</span>
-                    </>
-                  )}
-                  {activeInfoModal === 'about' && (
-                    <>
-                      <Compass className="w-5 h-5 text-[#315BE8]" />
-                      <span>About Genustride Learn</span>
-                    </>
-                  )}
-                  {activeInfoModal === 'contact' && (
-                    <>
-                      <Mail className="w-5 h-5 text-[#315BE8]" />
-                      <span>Contact Genustride Learn</span>
                     </>
                   )}
                 </h2>
@@ -401,10 +378,12 @@ export function Footer({onSelectSection}: FooterProps) {
                   <strong className="text-[#17243B]">
                     Contact Inquiries:
                   </strong>{' '}
-                  When you reach out via our contact form, we use your name,
-                  email, and message strictly to respond to your educational or
-                  partnership inquiry. We never sell learner data to third
-                  parties.
+                  Our Contact page validates and formats your inquiry locally in
+                  your browser without an automated background server. Any
+                  details you choose to share through your email app or our
+                  official channels are used strictly to respond to your
+                  educational or partnership inquiry. We never sell learner data
+                  to third parties.
                 </p>
               </div>
             )}
@@ -437,154 +416,15 @@ export function Footer({onSelectSection}: FooterProps) {
               </div>
             )}
 
-            {activeInfoModal === 'about' && (
-              <div className="space-y-3 text-sm text-[#64748B] leading-relaxed">
-                <p className="text-[#17243B] font-medium">
-                  Genustride Learn is a concept-driven online learning platform
-                  created to connect academic subjects with real-world
-                  understanding and application.
-                </p>
-                <p>
-                  With an initial focus on learners in Bangladesh and
-                  international-grade English-first educational content, we aim
-                  to help school, college, university, and independent learners
-                  move beyond rote memorization toward genuine scientific
-                  reasoning and practical creation.
-                </p>
-              </div>
-            )}
-
-            {activeInfoModal === 'contact' && (
-              <div>
-                {contactSubmitted ? (
-                  <div className="p-5 rounded-xl bg-[#EAF8F7] border border-[#16A6A0]/30 space-y-2 text-sm">
-                    <div className="font-bold text-[#17243B]">
-                      Thank you for reaching out to Genustride Learn.
-                    </div>
-                    <p className="text-[#64748B]">
-                      We have received your message from{' '}
-                      <span className="font-medium text-[#17243B]">
-                        {contactForm.name || 'Learner'}
-                      </span>{' '}
-                      and will respond to your inquiry shortly.
-                    </p>
-                  </div>
-                ) : (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      setContactSubmitted(true);
-                    }}
-                    className="space-y-4"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-semibold text-[#17243B] mb-1.5">
-                          Your Name
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={contactForm.name}
-                          onChange={(e) =>
-                            setContactForm({
-                              ...contactForm,
-                              name: e.target.value,
-                            })
-                          }
-                          placeholder="e.g., Tahmid Rahman"
-                          className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#E6EBF2] bg-white text-[#17243B] focus:outline-none focus:ring-2 focus:ring-[#315BE8]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-[#17243B] mb-1.5">
-                          I am a...
-                        </label>
-                        <select
-                          value={contactForm.role}
-                          onChange={(e) =>
-                            setContactForm({
-                              ...contactForm,
-                              role: e.target.value,
-                            })
-                          }
-                          className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#E6EBF2] bg-white text-[#17243B] focus:outline-none focus:ring-2 focus:ring-[#315BE8]"
-                        >
-                          <option>Student / Learner</option>
-                          <option>Educator / Teacher</option>
-                          <option>Parent</option>
-                          <option>Independent Researcher</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-[#17243B] mb-1.5">
-                        Email Address
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={contactForm.email}
-                        onChange={(e) =>
-                          setContactForm({
-                            ...contactForm,
-                            email: e.target.value,
-                          })
-                        }
-                        placeholder="learner@example.com"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#E6EBF2] bg-white text-[#17243B] focus:outline-none focus:ring-2 focus:ring-[#315BE8]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-[#17243B] mb-1.5">
-                        How can we help?
-                      </label>
-                      <textarea
-                        rows={3}
-                        required
-                        value={contactForm.message}
-                        onChange={(e) =>
-                          setContactForm({
-                            ...contactForm,
-                            message: e.target.value,
-                          })
-                        }
-                        placeholder="Share a question about a subject, experiment, or educational collaboration..."
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#E6EBF2] bg-white text-[#17243B] focus:outline-none focus:ring-2 focus:ring-[#315BE8]"
-                      />
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setActiveInfoModal(null)}
-                      >
-                        Cancel
-                      </Button>
-                      <Button type="submit" variant="primary" size="sm">
-                        Send Message
-                      </Button>
-                    </div>
-                  </form>
-                )}
-              </div>
-            )}
-
-            {activeInfoModal !== 'contact' && (
-              <div className="flex justify-end pt-3 border-t border-[#E6EBF2]">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setActiveInfoModal(null)}
-                >
-                  Close
-                </Button>
-              </div>
-            )}
+            <div className="flex justify-end pt-3 border-t border-[#E6EBF2]">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setActiveInfoModal(null)}
+              >
+                Close
+              </Button>
+            </div>
           </div>
         </div>
       )}

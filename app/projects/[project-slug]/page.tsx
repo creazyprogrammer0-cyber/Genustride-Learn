@@ -3,7 +3,7 @@ import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
 import {PROJECTS_DATA, getProjectBySlug} from '@/lib/projects-data';
 import {ProjectDetailTemplate} from '@/components/projects/project-detail-template';
-import {buildPageMetadata, buildProjectHowToJsonLd} from '@/lib/seo';
+import {buildPageMetadata, buildProjectHowToJsonLd, serializeJsonLd} from '@/lib/seo';
 
 export function generateStaticParams() {
   return PROJECTS_DATA.map((project) => ({
@@ -79,7 +79,7 @@ export default async function ProjectDetailPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{__html: JSON.stringify(howToJsonLd)}}
+        dangerouslySetInnerHTML={{__html: serializeJsonLd(howToJsonLd)}}
       />
       <ProjectDetailTemplate
         project={project}

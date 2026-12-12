@@ -103,36 +103,49 @@ export default function ContactPage() {
     useState<ContactFormValues | null>(null);
   const [copiedToClipboard, setCopiedToClipboard] = useState(false);
 
+  const sanitizeSingleLine = (value: string) =>
+    value.replace(/[\r\n]+/g, ' ').trim();
+
   const validateField = (
     values: ContactFormValues
   ): ContactFormErrors => {
     const newErrors: ContactFormErrors = {};
+    const trimmedName = values.name.trim();
+    const trimmedEmail = values.email.trim();
+    const trimmedSubject = values.subject.trim();
+    const trimmedMessage = values.message.trim();
 
-    if (!values.name.trim()) {
+    if (!trimmedName) {
       newErrors.name = 'Please enter your full name.';
-    } else if (values.name.trim().length < 2) {
+    } else if (trimmedName.length < 2) {
       newErrors.name = 'Name must be at least 2 characters long.';
+    } else if (trimmedName.length > 100) {
+      newErrors.name = 'Name must be 100 characters or fewer.';
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!values.email.trim()) {
+    if (!trimmedEmail) {
       newErrors.email = 'Please enter your email address.';
-    } else if (!emailRegex.test(values.email.trim())) {
+    } else if (trimmedEmail.length > 254 || !emailRegex.test(trimmedEmail)) {
       newErrors.email =
         'Please enter a valid email address (e.g., learner@example.com).';
     }
 
-    if (!values.subject.trim()) {
+    if (!trimmedSubject) {
       newErrors.subject = 'Please provide a clear subject line.';
-    } else if (values.subject.trim().length < 5) {
+    } else if (trimmedSubject.length < 5) {
       newErrors.subject = 'Subject must be at least 5 characters long.';
+    } else if (trimmedSubject.length > 160) {
+      newErrors.subject = 'Subject must be 160 characters or fewer.';
     }
 
-    if (!values.message.trim()) {
+    if (!trimmedMessage) {
       newErrors.message = 'Please write your question, idea, or message.';
-    } else if (values.message.trim().length < 20) {
+    } else if (trimmedMessage.length < 20) {
       newErrors.message =
         'Please provide at least 20 characters so we can understand your inquiry clearly.';
+    } else if (trimmedMessage.length > 2000) {
+      newErrors.message = 'Message must be 2,000 characters or fewer.';
     }
 
     return newErrors;
@@ -174,12 +187,15 @@ export default function ContactPage() {
   };
 
   const formatInquiryPayload = (data: ContactFormValues) => {
+    const safeName = sanitizeSingleLine(data.name);
+    const safeEmail = sanitizeSingleLine(data.email);
+    const safeSubject = sanitizeSingleLine(data.subject);
     return [
       `GENUSTRIDE LEARN INQUIRY`,
       `------------------------`,
       `Category: ${data.category}`,
-      `From: ${data.name.trim()} <${data.email.trim()}>`,
-      `Subject: ${data.subject.trim()}`,
+      `From: ${safeName} <${safeEmail}>`,
+      `Subject: ${safeSubject}`,
       ``,
       `Message:`,
       data.message.trim(),
@@ -200,13 +216,16 @@ export default function ContactPage() {
 
   const buildMailtoHref = (data: ContactFormValues): string | null => {
     if (!publicContactEmail) return null;
+    const safeName = sanitizeSingleLine(data.name);
+    const safeEmail = sanitizeSingleLine(data.email);
+    const safeSubject = sanitizeSingleLine(data.subject);
     const subjectEncoded = encodeURIComponent(
-      `[${data.category}] ${data.subject.trim()}`
+      `[${data.category}] ${safeSubject}`
     );
     const bodyEncoded = encodeURIComponent(
-      `Name: ${data.name.trim()}\nEmail: ${data.email.trim()}\nInquiry Category: ${data.category}\n\n${data.message.trim()}`
+      `Name: ${safeName}\nEmail: ${safeEmail}\nInquiry Category: ${data.category}\n\n${data.message.trim()}`
     );
-    return `mailto:${publicContactEmail}?subject=${subjectEncoded}&body=${bodyEncoded}`;
+    return `mailto:${encodeURIComponent(publicContactEmail)}?subject=${subjectEncoded}&body=${bodyEncoded}`;
   };
 
   return (
@@ -354,6 +373,7 @@ export default function ContactPage() {
                         <input
                           id="contact-name"
                           type="text"
+                          maxLength={100}
                           value={formValues.name}
                           onChange={(e) =>
                             handleFieldChange('name', e.target.value)
@@ -396,6 +416,7 @@ export default function ContactPage() {
                         <input
                           id="contact-email"
                           type="email"
+                          maxLength={254}
                           value={formValues.email}
                           onChange={(e) =>
                             handleFieldChange('email', e.target.value)
@@ -466,6 +487,7 @@ export default function ContactPage() {
                       <input
                         id="contact-subject"
                         type="text"
+                        maxLength={160}
                         value={formValues.subject}
                         onChange={(e) =>
                           handleFieldChange('subject', e.target.value)
@@ -514,6 +536,7 @@ export default function ContactPage() {
                       <textarea
                         id="contact-message"
                         rows={5}
+                        maxLength={2000}
                         value={formValues.message}
                         onChange={(e) =>
                           handleFieldChange('message', e.target.value)

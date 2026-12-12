@@ -20,7 +20,7 @@ import {
   CTASection,
 } from '@/components/design-system';
 import {VERIFIED_PHOTOGRAPHY_INVENTORY} from '@/lib/photography-inventory';
-import {buildParentsFaqJsonLd} from '@/lib/seo';
+import {buildParentsFaqJsonLd, serializeJsonLd} from '@/lib/seo';
 import {ParentsFaqAccordion} from '@/components/resources/parents-faq-accordion';
 
 const FAQ_ITEMS = [
@@ -63,7 +63,7 @@ export default function ParentsAndEducatorsPage() {
     <div className="min-h-screen flex flex-col bg-white text-[#17243B]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{__html: JSON.stringify(faqJsonLd)}}
+        dangerouslySetInnerHTML={{__html: serializeJsonLd(faqJsonLd)}}
       />
       <Navbar
         activeSection="for-parents-and-educators"

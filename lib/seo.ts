@@ -19,6 +19,30 @@ export function getSiteUrl(): string | null {
   return getPublicSiteOrigin();
 }
 
+const JSON_LD_ESCAPE_MAP: Record<string, string> = {
+  '<': '\\u003c',
+  '>': '\\u003e',
+  '&': '\\u0026',
+  '\u2028': '\\u2028',
+  '\u2029': '\\u2029',
+};
+
+/**
+ * Safely serializes a Schema.org JSON-LD object for embedding inside a
+ * `<script type="application/ld+json">` tag.
+ *
+ * Escapes HTML-sensitive characters (`<`, `>`, `&`) and Unicode line
+ * separators (`\u2028`, `\u2029`) using valid JSON Unicode escapes so
+ * serialized content cannot break out of the enclosing `<script>` element
+ * (for example via `</script>` or `<!--`) while remaining valid JSON-LD.
+ */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(
+    /[<>&\u2028\u2029]/g,
+    (char) => JSON_LD_ESCAPE_MAP[char] ?? char
+  );
+}
+
 export interface PageSeoConfig {
   title: string;
   description: string;

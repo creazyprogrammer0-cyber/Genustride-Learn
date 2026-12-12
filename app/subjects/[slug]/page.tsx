@@ -2,7 +2,7 @@ import React from 'react';
 import type {Metadata} from 'next';
 import {SUBJECTS_DATA, resolveSubjectSlug} from '@/lib/content-data';
 import {SubjectPageTemplate} from '@/components/subject/subject-page-template';
-import {buildPageMetadata, buildSubjectJsonLd} from '@/lib/seo';
+import {buildPageMetadata, buildSubjectJsonLd, serializeJsonLd} from '@/lib/seo';
 
 export function generateStaticParams() {
   return Object.keys(SUBJECTS_DATA).map((slug) => ({
@@ -43,7 +43,7 @@ export default async function LegacySubjectPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd)}}
+        dangerouslySetInnerHTML={{__html: serializeJsonLd(jsonLd)}}
       />
       <SubjectPageTemplate subject={subjectData} />
     </>

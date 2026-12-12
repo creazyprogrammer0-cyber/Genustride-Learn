@@ -6,7 +6,7 @@ import {
   getResourceArticleBySlug,
 } from '@/lib/resources-data';
 import {ArticleDetailTemplate} from '@/components/resources/article-detail-template';
-import {buildArticleJsonLd, buildPageMetadata} from '@/lib/seo';
+import {buildArticleJsonLd, buildPageMetadata, serializeJsonLd} from '@/lib/seo';
 
 export function generateStaticParams() {
   return RESOURCE_ARTICLES.map((article) => ({
@@ -61,7 +61,7 @@ export default async function ResourceArticlePage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{__html: JSON.stringify(articleJsonLd)}}
+        dangerouslySetInnerHTML={{__html: serializeJsonLd(articleJsonLd)}}
       />
       <ArticleDetailTemplate article={article} />
     </>

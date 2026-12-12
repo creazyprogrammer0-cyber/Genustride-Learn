@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 import {Inter, JetBrains_Mono, Manrope} from 'next/font/google';
 import './globals.css';
-import {buildPageMetadata, buildWebsiteJsonLd} from '@/lib/seo';
+import {buildPageMetadata, buildWebsiteJsonLd, serializeJsonLd} from '@/lib/seo';
 import {getMetadataBase} from '@/lib/site-config';
 import {VERIFIED_PHOTOGRAPHY_INVENTORY} from '@/lib/photography-inventory';
 import {InteractiveBackground} from '@/components/layout/interactive-background';
@@ -59,7 +59,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
           <InteractiveBackground />
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{__html: JSON.stringify(websiteJsonLd)}}
+            dangerouslySetInnerHTML={{__html: serializeJsonLd(websiteJsonLd)}}
           />
           {children}
         </MotionProvider>

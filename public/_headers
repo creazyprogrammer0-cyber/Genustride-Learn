@@ -1,0 +1,21 @@
+# Genustride Learn — Cloudflare Pages Security Headers
+# Copied automatically into `out/_headers` during Next.js static export (`output: 'export'`).
+#
+# Notes:
+# - `script-src` and `style-src` retain `'unsafe-inline'` (without `'unsafe-eval'`) because
+#   Next.js static export emits inline hydration (`__next_f`) and JSON-LD script blocks alongside
+#   inline style attributes without a dynamic server/edge nonce injector.
+# - `img-src` is scoped strictly to self-hosted assets, `data:`/`blob:`, and the verified active
+#   educational photography hosts (`images.unsplash.com`, `images.pexels.com`, `upload.wikimedia.org`).
+# - Fonts are self-hosted via `next/font/google`, so `font-src` stays restricted to `'self' data:`.
+# - Delivered initially in Report-Only mode (`Content-Security-Policy-Report-Only`) so violations
+#   can be verified on a Cloudflare Pages preview deployment before promoting to enforcement.
+# - HSTS (`Strict-Transport-Security`) is intentionally omitted while running on `*.pages.dev`
+#   and should be enabled only after a custom domain and HTTPS configuration are finalized.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com https://images.pexels.com https://upload.wikimedia.org; font-src 'self' data:; connect-src 'self'; media-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
