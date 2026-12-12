@@ -1,27 +1,22 @@
 import type {Metadata} from 'next';
 import {VERIFIED_PHOTOGRAPHY_INVENTORY} from './photography-inventory';
+import {
+  SITE_NAME,
+  getPublicSiteOrigin,
+  resolvePublicUrl,
+} from './site-config';
 import type {SubjectPageContent} from './content-data';
 import type {ProjectDetailData} from './projects-data';
 import type {ResourceArticleData} from './resources-data';
 
-export const SITE_NAME = 'Genustride Learn';
+export {SITE_NAME, getPublicSiteOrigin};
 
 /**
- * Resolves the canonical base URL from environment configuration or falls back
- * to the canonical production domain.
+ * Backward-compatible alias returning the configured public site origin or
+ * `null` when no valid origin is configured in the environment.
  */
-export function getSiteUrl(): string {
-  const candidates = [
-    process.env.APP_URL,
-    process.env.NEXT_PUBLIC_SITE_URL,
-    'https://learn.genustride.org',
-  ];
-  for (const candidate of candidates) {
-    if (candidate && /^https?:\/\/[^\s]+$/i.test(candidate.trim())) {
-      return candidate.trim().replace(/\/+$/, '');
-    }
-  }
-  return 'https://learn.genustride.org';
+export function getSiteUrl(): string | null {
+  return getPublicSiteOrigin();
 }
 
 export interface PageSeoConfig {
@@ -36,6 +31,11 @@ export interface PageSeoConfig {
 /**
  * Builds complete, unique Next.js Metadata for any static or dynamic route,
  * including canonical URLs, Open Graph social cards, and Twitter/X cards.
+ *
+ * When a public site origin is configured (`NEXT_PUBLIC_SITE_URL`,
+ * `CF_PAGES_URL`, or `APP_URL`), absolute `alternates.canonical` and
+ * `openGraph.url` values are emitted. When no origin is configured, those
+ * absolute URL fields are omitted rather than pointing to an unowned domain.
  */
 export function buildPageMetadata({
   title,
@@ -45,20 +45,22 @@ export function buildPageMetadata({
   imageAlt = VERIFIED_PHOTOGRAPHY_INVENTORY.homeHero.alt,
   type = 'website',
 }: PageSeoConfig): Metadata {
-  const siteUrl = getSiteUrl();
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const canonicalUrl = `${siteUrl}${normalizedPath === '/' ? '' : normalizedPath}`;
+  const canonicalUrl = resolvePublicUrl(path);
 
   return {
     title,
     description,
-    alternates: {
-      canonical: canonicalUrl,
-    },
+    ...(canonicalUrl
+      ? {
+          alternates: {
+            canonical: canonicalUrl,
+          },
+        }
+      : {}),
     openGraph: {
       title,
       description,
-      url: canonicalUrl,
+      ...(canonicalUrl ? {url: canonicalUrl} : {}),
       siteName: SITE_NAME,
       locale: 'en_US',
       type,
@@ -87,17 +89,22 @@ export function buildPageMetadata({
 /**
  * Genuine Organization + WebSite Schema.org JSON-LD.
  * Contains no fake ratings, reviews, course credentials, or unverified claims.
+ * Uses the configured public origin for `url` and `@id` when available, and
+ * omits absolute domain references when no origin is configured.
  */
 export function buildWebsiteJsonLd() {
-  const siteUrl = getSiteUrl();
+  const siteUrl = getPublicSiteOrigin();
+  const orgId = siteUrl ? `${siteUrl}/#organization` : '#organization';
+  const websiteId = siteUrl ? `${siteUrl}/#website` : '#website';
+
   return {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'EducationalOrganization',
-        '@id': `${siteUrl}/#organization`,
+        '@id': orgId,
         name: SITE_NAME,
-        url: siteUrl,
+        ...(siteUrl ? {url: siteUrl} : {}),
         description:
           'Concept-driven practical online learning platform connecting academic subjects with real-world understanding, experiments, and creation.',
         areaServed: 'BD',
@@ -112,13 +119,13 @@ export function buildWebsiteJsonLd() {
       },
       {
         '@type': 'WebSite',
-        '@id': `${siteUrl}/#website`,
-        url: siteUrl,
+        '@id': websiteId,
+        ...(siteUrl ? {url: siteUrl} : {}),
         name: SITE_NAME,
         description:
           "Don't just learn what it is. Understand why it matters, how it works, and what you can do with it.",
         publisher: {
-          '@id': `${siteUrl}/#organization`,
+          '@id': orgId,
         },
         inLanguage: 'en',
       },
@@ -130,52 +137,57 @@ export function buildWebsiteJsonLd() {
  * Genuine BreadcrumbList + CollectionPage JSON-LD for Subject Landing Pages (/learn/[subject]).
  */
 export function buildSubjectJsonLd(subject: SubjectPageContent) {
-  const siteUrl = getSiteUrl();
-  const subjectUrl = `${siteUrl}/learn/${subject.slug}`;
+  const siteUrl = getPublicSiteOrigin();
+  const learnUrl = resolvePublicUrl('/learn');
+  const subjectUrl = resolvePublicUrl(`/learn/${subject.slug}`);
+
+  const graph: Record<string, unknown>[] = [];
+
+  if (siteUrl && learnUrl && subjectUrl) {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: siteUrl,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Explore Learning',
+          item: learnUrl,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: subject.title,
+          item: subjectUrl,
+        },
+      ],
+    });
+  }
+
+  graph.push({
+    '@type': 'CollectionPage',
+    ...(subjectUrl ? {'@id': subjectUrl, url: subjectUrl} : {}),
+    name: `${subject.title} — ${subject.heroHeadline} | ${SITE_NAME}`,
+    description: subject.shortDescription,
+    isPartOf: {
+      '@id': siteUrl ? `${siteUrl}/#website` : '#website',
+    },
+    about: {
+      '@type': 'Thing',
+      name: subject.title,
+      description: subject.shortDescription,
+    },
+    inLanguage: 'en',
+  });
 
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: siteUrl,
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Explore Learning',
-            item: `${siteUrl}/learn`,
-          },
-          {
-            '@type': 'ListItem',
-            position: 3,
-            name: subject.title,
-            item: subjectUrl,
-          },
-        ],
-      },
-      {
-        '@type': 'CollectionPage',
-        '@id': subjectUrl,
-        url: subjectUrl,
-        name: `${subject.title} — ${subject.heroHeadline} | ${SITE_NAME}`,
-        description: subject.shortDescription,
-        isPartOf: {
-          '@id': `${siteUrl}/#website`,
-        },
-        about: {
-          '@type': 'Thing',
-          name: subject.title,
-          description: subject.shortDescription,
-        },
-        inLanguage: 'en',
-      },
-    ],
+    '@graph': graph,
   };
 }
 
@@ -184,54 +196,60 @@ export function buildSubjectJsonLd(subject: SubjectPageContent) {
  * Uses only the real materials and step-by-step procedures present on the page.
  */
 export function buildProjectHowToJsonLd(project: ProjectDetailData) {
-  const siteUrl = getSiteUrl();
-  const projectUrl = `${siteUrl}/projects/${project.slug}`;
+  const siteUrl = getPublicSiteOrigin();
+  const projectsUrl = resolvePublicUrl('/projects');
+  const projectUrl = resolvePublicUrl(`/projects/${project.slug}`);
+
+  const graph: Record<string, unknown>[] = [];
+
+  if (siteUrl && projectsUrl && projectUrl) {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: siteUrl,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Experiments & Projects',
+          item: projectsUrl,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: project.title,
+          item: projectUrl,
+        },
+      ],
+    });
+  }
+
+  graph.push({
+    '@type': 'HowTo',
+    ...(projectUrl ? {'@id': projectUrl, url: projectUrl} : {}),
+    name: project.title,
+    description: project.subtitle,
+    image: project.imageSrc,
+    supply: project.requiredMaterials.map((item) => ({
+      '@type': 'HowToSupply',
+      name: `${item.name} (${item.quantity})`,
+    })),
+    step: project.stepByStepProcedure.map((step) => ({
+      '@type': 'HowToStep',
+      position: step.stepNumber,
+      name: step.title,
+      text: step.instruction,
+    })),
+    inLanguage: 'en',
+  });
 
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: siteUrl,
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Experiments & Projects',
-            item: `${siteUrl}/projects`,
-          },
-          {
-            '@type': 'ListItem',
-            position: 3,
-            name: project.title,
-            item: projectUrl,
-          },
-        ],
-      },
-      {
-        '@type': 'HowTo',
-        '@id': projectUrl,
-        name: project.title,
-        description: project.subtitle,
-        image: project.imageSrc,
-        supply: project.requiredMaterials.map((item) => ({
-          '@type': 'HowToSupply',
-          name: `${item.name} (${item.quantity})`,
-        })),
-        step: project.stepByStepProcedure.map((step) => ({
-          '@type': 'HowToStep',
-          position: step.stepNumber,
-          name: step.title,
-          text: step.instruction,
-        })),
-        inLanguage: 'en',
-      },
-    ],
+    '@graph': graph,
   };
 }
 
@@ -239,63 +257,73 @@ export function buildProjectHowToJsonLd(project: ProjectDetailData) {
  * Genuine BreadcrumbList + Article JSON-LD for Resource Articles (/resources/[article-slug]).
  */
 export function buildArticleJsonLd(article: ResourceArticleData) {
-  const siteUrl = getSiteUrl();
-  const articleUrl = `${siteUrl}/resources/${article.slug}`;
+  const siteUrl = getPublicSiteOrigin();
+  const resourcesUrl = resolvePublicUrl('/resources');
+  const articleUrl = resolvePublicUrl(`/resources/${article.slug}`);
+
+  const graph: Record<string, unknown>[] = [];
+
+  if (siteUrl && resourcesUrl && articleUrl) {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: siteUrl,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Learning Resources',
+          item: resourcesUrl,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: article.title,
+          item: articleUrl,
+        },
+      ],
+    });
+  }
+
+  graph.push({
+    '@type': 'Article',
+    ...(articleUrl ? {'@id': articleUrl} : {}),
+    headline: article.title,
+    description: article.subtitle,
+    image: [article.imageSrc],
+    articleSection: article.category,
+    about: {
+      '@type': 'Thing',
+      name: article.subjectLabel,
+    },
+    author: {
+      '@type': 'Organization',
+      name: SITE_NAME,
+      ...(siteUrl ? {url: siteUrl} : {}),
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: SITE_NAME,
+      ...(siteUrl ? {url: siteUrl} : {}),
+    },
+    ...(articleUrl
+      ? {
+          mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': articleUrl,
+          },
+        }
+      : {}),
+    inLanguage: 'en',
+  });
 
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: siteUrl,
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Learning Resources',
-            item: `${siteUrl}/resources`,
-          },
-          {
-            '@type': 'ListItem',
-            position: 3,
-            name: article.title,
-            item: articleUrl,
-          },
-        ],
-      },
-      {
-        '@type': 'Article',
-        '@id': articleUrl,
-        headline: article.title,
-        description: article.subtitle,
-        image: [article.imageSrc],
-        articleSection: article.category,
-        about: {
-          '@type': 'Thing',
-          name: article.subjectLabel,
-        },
-        author: {
-          '@type': 'Organization',
-          name: SITE_NAME,
-          url: siteUrl,
-        },
-        publisher: {
-          '@type': 'Organization',
-          name: SITE_NAME,
-          url: siteUrl,
-        },
-        mainEntityOfPage: {
-          '@type': 'WebPage',
-          '@id': articleUrl,
-        },
-        inLanguage: 'en',
-      },
-    ],
+    '@graph': graph,
   };
 }
 
@@ -305,41 +333,46 @@ export function buildArticleJsonLd(article: ResourceArticleData) {
 export function buildParentsFaqJsonLd(
   faqs: {question: string; answer: string}[]
 ) {
-  const siteUrl = getSiteUrl();
-  const pageUrl = `${siteUrl}/for-parents-and-educators`;
+  const siteUrl = getPublicSiteOrigin();
+  const pageUrl = resolvePublicUrl('/for-parents-and-educators');
+
+  const graph: Record<string, unknown>[] = [];
+
+  if (siteUrl && pageUrl) {
+    graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: siteUrl,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'For Parents & Educators',
+          item: pageUrl,
+        },
+      ],
+    });
+  }
+
+  graph.push({
+    '@type': 'FAQPage',
+    ...(pageUrl ? {'@id': pageUrl, url: pageUrl} : {}),
+    mainEntity: faqs.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
+  });
 
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: siteUrl,
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'For Parents & Educators',
-            item: pageUrl,
-          },
-        ],
-      },
-      {
-        '@type': 'FAQPage',
-        '@id': pageUrl,
-        mainEntity: faqs.map((faq) => ({
-          '@type': 'Question',
-          name: faq.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: faq.answer,
-          },
-        })),
-      },
-    ],
+    '@graph': graph,
   };
 }

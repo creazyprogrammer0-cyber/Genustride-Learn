@@ -1,89 +1,62 @@
 import type {MetadataRoute} from 'next';
-import {getSiteUrl} from '@/lib/seo';
+import {getPublicSiteOrigin, resolvePublicUrl} from '@/lib/site-config';
 import {SUBJECTS_DATA} from '@/lib/content-data';
 import {PROJECTS_DATA} from '@/lib/projects-data';
 import {RESOURCE_ARTICLES} from '@/lib/resources-data';
 
 export const dynamic = 'force-static';
 
+/**
+ * Generates `sitemap.xml` at build time for static export (`output: 'export'`).
+ *
+ * Uses the centralized public origin from `lib/site-config.ts`. If no valid
+ * public origin is configured during the build, returns an empty sitemap rather
+ * than emitting malformed relative URLs or an unowned domain.
+ */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = getSiteUrl();
+  const siteOrigin = getPublicSiteOrigin();
+  if (!siteOrigin) {
+    return [];
+  }
+
   const lastModified = new Date();
 
-  const staticRoutes: MetadataRoute.Sitemap = [
-    {
-      url: siteUrl,
+  const buildEntry = (
+    path: string,
+    changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency'],
+    priority: number
+  ): MetadataRoute.Sitemap[number] | null => {
+    const url = resolvePublicUrl(path);
+    if (!url) return null;
+    return {
+      url,
       lastModified,
-      changeFrequency: 'weekly',
-      priority: 1.0,
-    },
-    {
-      url: `${siteUrl}/learn`,
-      lastModified,
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${siteUrl}/how-it-works`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.85,
-    },
-    {
-      url: `${siteUrl}/projects`,
-      lastModified,
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${siteUrl}/resources`,
-      lastModified,
-      changeFrequency: 'weekly',
-      priority: 0.85,
-    },
-    {
-      url: `${siteUrl}/about`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${siteUrl}/for-parents-and-educators`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${siteUrl}/contact`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.7,
-    },
+      changeFrequency,
+      priority,
+    };
+  };
+
+  const staticRoutes = [
+    buildEntry('/', 'weekly', 1.0),
+    buildEntry('/learn', 'weekly', 0.9),
+    buildEntry('/how-it-works', 'monthly', 0.85),
+    buildEntry('/projects', 'weekly', 0.9),
+    buildEntry('/resources', 'weekly', 0.85),
+    buildEntry('/about', 'monthly', 0.8),
+    buildEntry('/for-parents-and-educators', 'monthly', 0.8),
+    buildEntry('/contact', 'monthly', 0.7),
   ];
 
-  const subjectRoutes: MetadataRoute.Sitemap = Object.values(SUBJECTS_DATA).map(
-    (subject) => ({
-      url: `${siteUrl}/learn/${subject.slug}`,
-      lastModified,
-      changeFrequency: 'weekly',
-      priority: 0.85,
-    })
+  const subjectRoutes = Object.values(SUBJECTS_DATA).map((subject) =>
+    buildEntry(`/learn/${subject.slug}`, 'weekly', 0.85)
   );
 
-  const projectRoutes: MetadataRoute.Sitemap = PROJECTS_DATA.map((project) => ({
-    url: `${siteUrl}/projects/${project.slug}`,
-    lastModified,
-    changeFrequency: 'monthly',
-    priority: 0.8,
-  }));
+  const projectRoutes = PROJECTS_DATA.map((project) =>
+    buildEntry(`/projects/${project.slug}`, 'monthly', 0.8)
+  );
 
-  const articleRoutes: MetadataRoute.Sitemap = RESOURCE_ARTICLES.map(
-    (article) => ({
-      url: `${siteUrl}/resources/${article.slug}`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    })
+  const articleRoutes = RESOURCE_ARTICLES.map((article) =>
+    buildEntry(`/resources/${article.slug}`, 'monthly', 0.8)
   );
 
   return [
@@ -91,5 +64,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...subjectRoutes,
     ...projectRoutes,
     ...articleRoutes,
-  ];
+  ].filter(
+    (entry): entry is MetadataRoute.Sitemap[number] => entry !== null
+  );
 }

@@ -1,7 +1,8 @@
 import type {Metadata} from 'next';
 import {Inter, JetBrains_Mono, Manrope} from 'next/font/google';
 import './globals.css';
-import {buildPageMetadata, buildWebsiteJsonLd, getSiteUrl} from '@/lib/seo';
+import {buildPageMetadata, buildWebsiteJsonLd} from '@/lib/seo';
+import {getMetadataBase} from '@/lib/site-config';
 import {VERIFIED_PHOTOGRAPHY_INVENTORY} from '@/lib/photography-inventory';
 import {InteractiveBackground} from '@/components/layout/interactive-background';
 import {MotionProvider} from '@/components/motion';
@@ -27,8 +28,10 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const metadataBase = getMetadataBase();
+
 export const metadata: Metadata = {
-  metadataBase: new URL(getSiteUrl()),
+  ...(metadataBase ? {metadataBase} : {}),
   ...buildPageMetadata({
     title: 'Genustride Learn — Concept-Driven Practical Learning Platform',
     description:

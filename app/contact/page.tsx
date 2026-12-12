@@ -24,6 +24,7 @@ import {
   Breadcrumbs,
   SectionHeading,
 } from '@/components/design-system';
+import {getPublicContactEmail} from '@/lib/site-config';
 
 export type InquiryCategory =
   | 'Concept or Subject Question'
@@ -86,6 +87,7 @@ interface ContactFormErrors {
 
 export default function ContactPage() {
   const router = useRouter();
+  const publicContactEmail = getPublicContactEmail();
 
   const [formValues, setFormValues] = useState<ContactFormValues>({
     name: '',
@@ -196,14 +198,15 @@ export default function ContactPage() {
     }
   };
 
-  const buildMailtoHref = (data: ContactFormValues) => {
+  const buildMailtoHref = (data: ContactFormValues): string | null => {
+    if (!publicContactEmail) return null;
     const subjectEncoded = encodeURIComponent(
       `[${data.category}] ${data.subject.trim()}`
     );
     const bodyEncoded = encodeURIComponent(
       `Name: ${data.name.trim()}\nEmail: ${data.email.trim()}\nInquiry Category: ${data.category}\n\n${data.message.trim()}`
     );
-    return `mailto:contact@genustride.org?subject=${subjectEncoded}&body=${bodyEncoded}`;
+    return `mailto:${publicContactEmail}?subject=${subjectEncoded}&body=${bodyEncoded}`;
   };
 
   return (
@@ -316,10 +319,13 @@ export default function ContactPage() {
                   </div>
                   <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
                     In accordance with our commitment to honesty, please note
-                    that this public preview environment does not connect to a
-                    live background email server. When you validate your form,
-                    we generate a clean, ready-to-send inquiry package that you
-                    can copy or open directly in your email client.
+                    that this site does not connect to an automated background
+                    email server. When you validate your form, we generate a
+                    clean, formatted inquiry package that you can copy to your
+                    clipboard
+                    {publicContactEmail
+                      ? ' or open directly in your email client.'
+                      : ' so nothing you write is lost.'}
                   </p>
                 </div>
               </div>
@@ -569,57 +575,86 @@ export default function ContactPage() {
                   </form>
 
                   {/* Honest Post-Validation Panel (Does NOT pretend automatic server delivery occurred) */}
-                  {validatedSubmission && (
-                    <div className="mt-6 p-6 rounded-2xl bg-[#F6F9FF] border-2 border-[#315BE8] space-y-4">
-                      <div className="flex items-start gap-3">
-                        <CheckCircle2 className="w-5 h-5 text-[#16A6A0] shrink-0 mt-0.5" />
-                        <div className="space-y-1">
-                          <h3 className="text-base font-bold text-[#17243B]">
-                            Inquiry Validated Locally — Ready to Send or Copy
-                          </h3>
-                          <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
-                            <strong className="text-[#17243B]">
-                              Important Status Notice:
-                            </strong>{' '}
-                            No automated backend email service is connected to
-                            this preview environment, so your message has{' '}
-                            <strong className="text-[#17243B]">not</strong> been
-                            silently transmitted over a server. Use either option
-                            below to open your pre-filled inquiry in your email
-                            client or copy the formatted text to your clipboard.
-                          </p>
+                  {validatedSubmission && (() => {
+                    const mailtoHref = buildMailtoHref(validatedSubmission);
+                    return (
+                      <div className="mt-6 p-6 rounded-2xl bg-[#F6F9FF] border-2 border-[#315BE8] space-y-4">
+                        <div className="flex items-start gap-3">
+                          <CheckCircle2 className="w-5 h-5 text-[#16A6A0] shrink-0 mt-0.5" />
+                          <div className="space-y-1">
+                            <h3 className="text-base font-bold text-[#17243B]">
+                              {mailtoHref
+                                ? 'Inquiry Validated Locally — Ready to Send or Copy'
+                                : 'Inquiry Validated Locally — Ready to Copy'}
+                            </h3>
+                            <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+                              <strong className="text-[#17243B]">
+                                Important Status Notice:
+                              </strong>{' '}
+                              No automated backend email service is connected to
+                              this deployment, so your message has{' '}
+                              <strong className="text-[#17243B]">not</strong>{' '}
+                              been silently transmitted over a server.{' '}
+                              {mailtoHref ? (
+                                <>
+                                  Use either option below to open your
+                                  pre-filled inquiry in your email client or
+                                  copy the formatted text to your clipboard.
+                                </>
+                              ) : (
+                                <>
+                                  A public email inbox is not configured for
+                                  this deployment yet. Copy the formatted
+                                  inquiry below to save or share it through our
+                                  official communication channels.
+                                </>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+
+                        <pre className="p-4 rounded-xl bg-white border border-[#E6EBF2] text-xs font-mono text-[#17243B] whitespace-pre-wrap overflow-x-auto">
+                          {formatInquiryPayload(validatedSubmission)}
+                        </pre>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                          {mailtoHref && (
+                            <a
+                              href={mailtoHref}
+                              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#315BE8] hover:bg-[#2548C9] text-white text-xs font-semibold transition-colors"
+                            >
+                              <Mail className="w-3.5 h-3.5" />
+                              <span>Open in Email App (mailto:)</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={handleCopyInquiry}
+                            className={
+                              mailtoHref
+                                ? 'inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-[#EAF8F7] text-[#17243B] border border-[#E6EBF2] text-xs font-semibold transition-colors cursor-pointer'
+                                : 'inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#315BE8] hover:bg-[#2548C9] text-white text-xs font-semibold transition-colors cursor-pointer'
+                            }
+                          >
+                            <Copy
+                              className={
+                                mailtoHref
+                                  ? 'w-3.5 h-3.5 text-[#16A6A0]'
+                                  : 'w-3.5 h-3.5 text-white'
+                              }
+                            />
+                            <span>
+                              {copiedToClipboard
+                                ? '✓ Copied to Clipboard'
+                                : 'Copy Formatted Inquiry'}
+                            </span>
+                          </button>
                         </div>
                       </div>
-
-                      <pre className="p-4 rounded-xl bg-white border border-[#E6EBF2] text-xs font-mono text-[#17243B] whitespace-pre-wrap overflow-x-auto">
-                        {formatInquiryPayload(validatedSubmission)}
-                      </pre>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <a
-                          href={buildMailtoHref(validatedSubmission)}
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#315BE8] hover:bg-[#2548C9] text-white text-xs font-semibold transition-colors"
-                        >
-                          <Mail className="w-3.5 h-3.5" />
-                          <span>Open in Email App (mailto:)</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-
-                        <button
-                          type="button"
-                          onClick={handleCopyInquiry}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-[#EAF8F7] text-[#17243B] border border-[#E6EBF2] text-xs font-semibold transition-colors cursor-pointer"
-                        >
-                          <Copy className="w-3.5 h-3.5 text-[#16A6A0]" />
-                          <span>
-                            {copiedToClipboard
-                              ? '✓ Copied to Clipboard'
-                              : 'Copy Formatted Inquiry'}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
             </div>
