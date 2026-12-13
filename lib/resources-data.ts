@@ -1,4 +1,10 @@
 import { VERIFIED_PHOTOGRAPHY_INVENTORY } from './photography-inventory';
+import {
+  ACTIVE_LAUNCH_SECTOR_ID,
+  type AgeGroupId,
+  type DisciplineSlug,
+  type EducationSectorId,
+} from './learning-taxonomy';
 
 export type ResourceCategoryName =
   | 'Concept Explainers'
@@ -25,8 +31,11 @@ export interface ResourceArticleData {
   title: string;
   subtitle: string;
   category: ResourceCategoryName;
-  subjectSlug: string;
+  subjectSlug: DisciplineSlug;
   subjectLabel: string;
+  sectorId: EducationSectorId;
+  ageGroups: readonly AgeGroupId[];
+  primaryAgeGroup: AgeGroupId;
   readingTime: string;
   publishedContext: string;
   imageSrc: string;
@@ -99,6 +108,9 @@ export const RESOURCE_ARTICLES: ResourceArticleData[] = [
     category: 'Concept Explainers',
     subjectSlug: 'physics',
     subjectLabel: 'Physics & Electronics',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['discoverer', 'innovator'],
+    primaryAgeGroup: 'discoverer',
     readingTime: '6 min read',
     publishedContext: 'First-Principles Physics Series',
     imageSrc:
@@ -175,6 +187,9 @@ export const RESOURCE_ARTICLES: ResourceArticleData[] = [
     category: 'Science in Everyday Life',
     subjectSlug: 'chemistry',
     subjectLabel: 'Chemistry & Thermodynamics',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    primaryAgeGroup: 'discoverer',
     readingTime: '7 min read',
     publishedContext: 'Everyday Molecular Science',
     imageSrc:
@@ -250,6 +265,9 @@ export const RESOURCE_ARTICLES: ResourceArticleData[] = [
     category: 'Mathematics Explained',
     subjectSlug: 'mathematics',
     subjectLabel: 'Mathematics & Modeling',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['discoverer', 'innovator'],
+    primaryAgeGroup: 'discoverer',
     readingTime: '6 min read',
     publishedContext: 'Mathematical Intuition Series',
     imageSrc:
@@ -321,6 +339,9 @@ export const RESOURCE_ARTICLES: ResourceArticleData[] = [
     category: 'Technology & Innovation',
     subjectSlug: 'technology',
     subjectLabel: 'Technology & Computing',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['discoverer', 'innovator'],
+    primaryAgeGroup: 'innovator',
     readingTime: '6 min read',
     publishedContext: 'Embedded Systems & Sensing',
     imageSrc:
@@ -390,6 +411,9 @@ export const RESOURCE_ARTICLES: ResourceArticleData[] = [
     category: 'Practical Learning Guides',
     subjectSlug: 'physics',
     subjectLabel: 'Learning Methodology',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    primaryAgeGroup: 'explorer',
     readingTime: '5 min read',
     publishedContext: 'Genustride Study Framework',
     imageSrc:
@@ -460,6 +484,9 @@ export const RESOURCE_ARTICLES: ResourceArticleData[] = [
     category: 'Experiments & Activities',
     subjectSlug: 'engineering',
     subjectLabel: 'Scientific Method & Labs',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    primaryAgeGroup: 'discoverer',
     readingTime: '6 min read',
     publishedContext: 'Practical Laboratory Guide',
     imageSrc:
@@ -531,6 +558,9 @@ export const RESOURCE_ARTICLES: ResourceArticleData[] = [
     category: 'Critical Thinking Challenges',
     subjectSlug: 'chemistry',
     subjectLabel: 'Chemistry, Biology & Scale Reasoning',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    primaryAgeGroup: 'discoverer',
     readingTime: '6 min read',
     publishedContext: 'Scale & Evidence Reasoning',
     imageSrc:

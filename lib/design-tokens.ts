@@ -90,17 +90,19 @@ export const LEARNING_STAGES = [
   },
 ] as const;
 
-export type SubjectCategorySlug =
-  | 'mathematics'
-  | 'physics'
-  | 'chemistry'
-  | 'biology'
-  | 'technology'
-  | 'engineering';
+import {
+  STEM_DISCIPLINES,
+  type DisciplineSlug,
+  type SubjectCategorySlug,
+} from './learning-taxonomy';
+
+export type {DisciplineSlug, SubjectCategorySlug};
 
 export interface SubjectCategoryToken {
   slug: SubjectCategorySlug;
   route: string;
+  legacyRoute: string;
+  code: string;
   name: string;
   shortName: string;
   tagline: string;
@@ -109,68 +111,20 @@ export interface SubjectCategoryToken {
   exemplarTopics: string[];
 }
 
-export const SUBJECT_CATEGORIES: SubjectCategoryToken[] = [
-  {
-    slug: 'mathematics',
-    route: '/learn/mathematics',
-    name: 'Mathematics',
-    shortName: 'Mathematics',
-    tagline: 'Patterns, quantitative reasoning, and structural logic behind the physical and digital world.',
-    coreFocus: 'Arithmetic, Algebra, Geometry, Trigonometry, Statistics, Probability, and Calculus.',
-    accentHex: '#315BE8',
-    exemplarTopics: ['Geometry & Architecture', 'Probability & Data Analysis', 'Calculus & Rates of Change'],
-  },
-  {
-    slug: 'physics',
-    route: '/learn/physics',
-    name: 'Physics',
-    shortName: 'Physics',
-    tagline: 'Understand the forces, energy, waves, and laws that shape our physical universe.',
-    coreFocus: 'Motion, Force, Energy, Electricity, Magnetism, Optics, and Thermodynamics.',
-    accentHex: '#315BE8',
-    exemplarTopics: ['Motion, Force & Energy', 'Electricity & Magnetism', 'Optics & Thermodynamics'],
-  },
-  {
-    slug: 'chemistry',
-    route: '/learn/chemistry',
-    name: 'Chemistry',
-    shortName: 'Chemistry',
-    tagline: 'Atomic structure, chemical bonding, reactions, and materials that compose everyday life.',
-    coreFocus: 'Atomic structure, Chemical bonding, Chemical reactions, Acids and bases, Materials, and Organic chemistry.',
-    accentHex: '#16A6A0',
-    exemplarTopics: ['Chemical Bonding & Reactions', 'Acids, Bases & Water Treatment', 'Electrochemistry & Batteries'],
-  },
-  {
-    slug: 'biology',
-    route: '/learn/biology',
-    name: 'Biology & Life Science',
-    shortName: 'Biology',
-    tagline: 'Living cells, human physiology, genetics, microorganisms, and resilient ecosystems.',
-    coreFocus: 'Cells, Human body, Genetics, Microorganisms, Ecology, and Evolution.',
-    accentHex: '#16A6A0',
-    exemplarTopics: ['Cells & Microorganisms', 'Human Body & Nutrition', 'Ecology & Agriculture'],
-  },
-  {
-    slug: 'technology',
-    route: '/learn/technology',
-    name: 'Technology & Computing',
-    shortName: 'Technology',
-    tagline: 'Programming, computer systems, algorithms, networks, AI, and digital security.',
-    coreFocus: 'Programming, Computer systems, Algorithms, Networking, Artificial Intelligence, and Cybersecurity.',
-    accentHex: '#315BE8',
-    exemplarTopics: ['Algorithms & Programming', 'Computer Systems & Networking', 'AI & Cybersecurity'],
-  },
-  {
-    slug: 'engineering',
-    route: '/learn/engineering',
-    name: 'Engineering & Innovation',
-    shortName: 'Engineering',
-    tagline: 'Designing mechanical, electrical, civil, and robotic systems that solve human challenges.',
-    coreFocus: 'Mechanical systems, Electrical systems, Civil engineering, Electronics, Robotics, and Design and manufacturing.',
-    accentHex: '#F3A644',
-    exemplarTopics: ['Bridges & Civil Structures', 'Electrical Systems & Renewables', 'Electronics, Robotics & Smart Devices'],
-  },
-];
+export const SUBJECT_CATEGORIES: SubjectCategoryToken[] = STEM_DISCIPLINES.map(
+  (discipline) => ({
+    slug: discipline.slug,
+    route: discipline.route,
+    legacyRoute: discipline.legacyRoute,
+    code: discipline.code,
+    name: discipline.name,
+    shortName: discipline.shortName,
+    tagline: discipline.tagline,
+    coreFocus: discipline.coreFocus,
+    accentHex: discipline.accentHex,
+    exemplarTopics: [...discipline.exemplarTopics],
+  })
+);
 
 export const TYPOGRAPHY_SCALE = [
   {

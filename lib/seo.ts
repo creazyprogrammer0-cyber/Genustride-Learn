@@ -8,6 +8,7 @@ import {
 import type {SubjectPageContent} from './content-data';
 import type {ProjectDetailData} from './projects-data';
 import type {ResourceArticleData} from './resources-data';
+import {getLaunchDisciplines} from './learning-taxonomy';
 
 export {SITE_NAME, getPublicSiteOrigin};
 
@@ -130,16 +131,9 @@ export function buildWebsiteJsonLd() {
         name: SITE_NAME,
         ...(siteUrl ? {url: siteUrl} : {}),
         description:
-          'Concept-driven practical online learning platform connecting academic subjects with real-world understanding, experiments, and creation.',
+          'Concept-driven practical STEM learning platform for school students aged 8–16, connecting academic subjects with real-world understanding, experiments, and creation.',
         areaServed: 'BD',
-        knowsAbout: [
-          'Mathematics',
-          'Physics',
-          'Chemistry',
-          'Biology',
-          'Technology',
-          'Engineering',
-        ],
+        knowsAbout: getLaunchDisciplines().map((discipline) => discipline.name),
       },
       {
         '@type': 'WebSite',

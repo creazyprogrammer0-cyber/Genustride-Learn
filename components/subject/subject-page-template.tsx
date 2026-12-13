@@ -17,6 +17,21 @@ import {
   CTASection,
 } from '@/components/design-system';
 import {SubjectPageContent} from '@/lib/content-data';
+import {
+  LAUNCH_AGE_GROUPS,
+  formatAgeGroupsLabel,
+  getDisciplineCanonicalName,
+  isAgeGroupMatch,
+  type AgeGroupId,
+  type DisciplineSlug,
+} from '@/lib/learning-taxonomy';
+import {
+  getCurriculumScaffold,
+  getTopicAgeProfile,
+  formatInteractiveActivityKind,
+} from '@/lib/curriculum-scaffolding';
+import {getProjectBySlug} from '@/lib/projects-data';
+import {getResourceArticleBySlug} from '@/lib/resources-data';
 
 export interface SubjectPageTemplateProps {
   subject: SubjectPageContent;
@@ -39,16 +54,84 @@ const RELATED_PROJECT_HREF_MAP: Record<string, string> = {
 
 export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
   const router = useRouter();
-  const [selectedTopicId, setSelectedTopicId] = useState<string>(
-    subject.topicCategories[0]?.id || ''
-  );
+  const disciplineSlug = subject.slug as DisciplineSlug;
+
+  const defaultTopicId =
+    subject.topicCategories.find((topic) =>
+      Boolean(getCurriculumScaffold(disciplineSlug, topic.id))
+    )?.id ||
+    subject.topicCategories[0]?.id ||
+    '';
+
+  const [selectedAgeFilter, setSelectedAgeFilter] = useState<
+    AgeGroupId | 'all'
+  >('all');
+  const [selectedTopicId, setSelectedTopicId] =
+    useState<string>(defaultTopicId);
+  const [activeTier, setActiveTier] = useState<AgeGroupId>('explorer');
+  const [revealedCheckKey, setRevealedCheckKey] = useState<string | null>(null);
+
+  const visibleTopics = subject.topicCategories.filter((topic) => {
+    if (selectedAgeFilter === 'all') return true;
+    const profile = getTopicAgeProfile(disciplineSlug, topic.id);
+    if (!profile) return true;
+    return isAgeGroupMatch(profile.applicableAgeGroups, selectedAgeFilter);
+  });
+
+  const resolvedSelectedTopic =
+    visibleTopics.find((t) => t.id === selectedTopicId) ||
+    visibleTopics[0] ||
+    subject.topicCategories[0];
 
   const selectedTopicIndex = Math.max(
     0,
-    subject.topicCategories.findIndex((t) => t.id === selectedTopicId)
+    subject.topicCategories.findIndex(
+      (t) => t.id === resolvedSelectedTopic?.id
+    )
   );
-  const selectedTopic =
-    subject.topicCategories[selectedTopicIndex] || subject.topicCategories[0];
+  const selectedTopic = resolvedSelectedTopic;
+  const activeProfile = selectedTopic
+    ? getTopicAgeProfile(disciplineSlug, selectedTopic.id)
+    : undefined;
+  const activeScaffold = selectedTopic
+    ? getCurriculumScaffold(disciplineSlug, selectedTopic.id)
+    : undefined;
+
+  const activeTierDef =
+    LAUNCH_AGE_GROUPS.find((g) => g.id === activeTier) || LAUNCH_AGE_GROUPS[0];
+  const activeTierContent = activeScaffold
+    ? activeScaffold.tiers[activeTier]
+    : undefined;
+  const checkKey = selectedTopic ? `${selectedTopic.id}:${activeTier}` : '';
+
+  const handleAgeFilterChange = (nextFilter: AgeGroupId | 'all') => {
+    setSelectedAgeFilter(nextFilter);
+    setRevealedCheckKey(null);
+    if (nextFilter !== 'all') {
+      setActiveTier(nextFilter);
+      const matchingTopics = subject.topicCategories.filter((topic) => {
+        const profile = getTopicAgeProfile(disciplineSlug, topic.id);
+        return profile
+          ? isAgeGroupMatch(profile.applicableAgeGroups, nextFilter)
+          : true;
+      });
+      if (
+        matchingTopics.length > 0 &&
+        !matchingTopics.some((t) => t.id === selectedTopicId)
+      ) {
+        const preferred =
+          matchingTopics.find((t) =>
+            Boolean(getCurriculumScaffold(disciplineSlug, t.id))
+          ) || matchingTopics[0];
+        setSelectedTopicId(preferred.id);
+      }
+    }
+  };
+
+  const handleSelectTopic = (topicId: string) => {
+    setSelectedTopicId(topicId);
+    setRevealedCheckKey(null);
+  };
 
   const scrollToId = (id: string) => {
     const el = document.getElementById(id);
@@ -290,12 +373,59 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
           className="py-16 sm:py-24 bg-[#F6F9FF] border-b border-[#E6EBF2]"
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-            <SectionHeading
-              index="03"
-              kicker={`${subject.shortTitle} Topic Architecture`}
-              title={`Core Topic Categories in ${subject.title}`}
-              description={`Select any of the ${subject.topicCategories.length} topic areas below to inspect its guiding conceptual question, underlying mechanism, and real-world anchor.`}
-            />
+            <div className="space-y-6">
+              <SectionHeading
+                index="03"
+                kicker={`${subject.shortTitle} Topic Architecture`}
+                title={`Core Topic Categories in ${subject.title}`}
+                description={`Select any of the ${subject.topicCategories.length} topic areas below to inspect its guiding conceptual question, underlying mechanism, and age-calibrated learning progression across Explorer (8–10), Discoverer (11–13), and Innovator (14–16).`}
+              />
+
+              {/* Age Group Filter Bar */}
+              <div
+                role="group"
+                aria-label={`Filter ${subject.title} topics by learner age group`}
+                className="flex flex-wrap items-center gap-2 pt-1"
+              >
+                <span className="text-xs font-semibold text-[#64748B] mr-1">
+                  Learner Level:
+                </span>
+                <button
+                  type="button"
+                  aria-pressed={selectedAgeFilter === 'all'}
+                  onClick={() => handleAgeFilterChange('all')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                    selectedAgeFilter === 'all'
+                      ? 'bg-[#315BE8] text-white border-[#315BE8]'
+                      : 'bg-white text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50 hover:text-[#315BE8]'
+                  }`}
+                >
+                  All Ages (8–16)
+                </button>
+                {LAUNCH_AGE_GROUPS.map((group) => {
+                  const isActive = selectedAgeFilter === group.id;
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => handleAgeFilterChange(group.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#315BE8] text-white border-[#315BE8]'
+                          : 'bg-white text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50 hover:text-[#315BE8]'
+                      }`}
+                    >
+                      {group.label} ({group.ageRange})
+                    </button>
+                  );
+                })}
+                <span className="text-xs font-mono text-[#64748B] ml-auto">
+                  Showing {visibleTopics.length} of{' '}
+                  {subject.topicCategories.length} topics
+                </span>
+              </div>
+            </div>
 
             {selectedTopic && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -305,14 +435,24 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
                   aria-label={`${subject.title} topic categories`}
                   className="lg:col-span-5 rounded-2xl border border-[#E6EBF2] bg-white overflow-hidden divide-y divide-[#E6EBF2]"
                 >
-                  {subject.topicCategories.map((topic, idx) => {
+                  {visibleTopics.map((topic) => {
+                    const originalIdx = subject.topicCategories.findIndex(
+                      (t) => t.id === topic.id
+                    );
                     const isSelected = topic.id === selectedTopic.id;
+                    const topicProfile = getTopicAgeProfile(
+                      disciplineSlug,
+                      topic.id
+                    );
+                    const hasScaffold = Boolean(
+                      getCurriculumScaffold(disciplineSlug, topic.id)
+                    );
                     return (
                       <button
                         key={topic.id}
                         type="button"
                         aria-pressed={isSelected}
-                        onClick={() => setSelectedTopicId(topic.id)}
+                        onClick={() => handleSelectTopic(topic.id)}
                         className={`w-full text-left p-4 sm:p-5 transition-colors flex items-start justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#315BE8] ${
                           isSelected
                             ? 'bg-[#F6F9FF]'
@@ -325,19 +465,35 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
                               isSelected ? 'text-[#315BE8]' : 'text-[#64748B]'
                             }`}
                           >
-                            0{idx + 1}
+                            0{originalIdx + 1}
                           </span>
                           <div className="space-y-1">
-                            <div
-                              className={`text-sm sm:text-base font-bold ${
-                                isSelected ? 'text-[#315BE8]' : 'text-[#17243B]'
-                              }`}
-                            >
-                              {topic.name}
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span
+                                className={`text-sm sm:text-base font-bold ${
+                                  isSelected
+                                    ? 'text-[#315BE8]'
+                                    : 'text-[#17243B]'
+                                }`}
+                              >
+                                {topic.name}
+                              </span>
+                              {hasScaffold && (
+                                <span className="text-[11px] font-mono font-semibold text-[#16A6A0]">
+                                  · 3-Level Guide
+                                </span>
+                              )}
                             </div>
                             <p className="text-xs text-[#64748B] line-clamp-1">
                               {topic.realLifeAnchor}
                             </p>
+                            {topicProfile && (
+                              <div className="text-[11px] text-[#64748B]">
+                                {formatAgeGroupsLabel(
+                                  topicProfile.applicableAgeGroups
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                         <span
@@ -356,12 +512,21 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
 
                 {/* Right Column: Active Topic Deep-Dive Breakdown */}
                 <div className="lg:col-span-7 surface-card rounded-2xl p-6 sm:p-8 lg:p-9 bg-white space-y-6 lg:sticky lg:top-24">
-                  <div className="space-y-2 border-b border-[#E6EBF2] pb-5">
-                    <KickerLabel
-                      index={`Topic 0${selectedTopicIndex + 1} of 0${subject.topicCategories.length}`}
-                      label={subject.title}
-                      tone="primary"
-                    />
+                  <div className="space-y-2.5 border-b border-[#E6EBF2] pb-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <KickerLabel
+                        index={`Topic 0${selectedTopicIndex + 1} of 0${subject.topicCategories.length}`}
+                        label={subject.title}
+                        tone="primary"
+                      />
+                      {activeProfile && (
+                        <span className="text-xs font-mono text-[#64748B]">
+                          {formatAgeGroupsLabel(
+                            activeProfile.applicableAgeGroups
+                          )}
+                        </span>
+                      )}
+                    </div>
                     <h3 className="text-2xl sm:text-3xl font-extrabold text-[#17243B] tracking-tight">
                       {selectedTopic.name}
                     </h3>
@@ -380,36 +545,452 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
                     </p>
                   </div>
 
-                  {/* How the Underlying Mechanism Works */}
-                  <div className="pt-5 border-t border-[#E6EBF2] space-y-1.5">
-                    <div className="text-xs font-semibold text-[#315BE8]">
-                      02 · How the Underlying Mechanism Works
-                    </div>
-                    <p className="text-sm sm:text-[15px] text-[#64748B] leading-relaxed">
-                      {selectedTopic.coreMechanism}
-                    </p>
-                  </div>
+                  {/* Age-Tiered Progressive Learning Module (when 3-tier scaffold exists) */}
+                  {activeScaffold && activeTierContent ? (
+                    <div className="pt-5 border-t border-[#E6EBF2] space-y-5">
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs font-semibold text-[#315BE8]">
+                            02 · Age-Tiered Concept Progression
+                          </div>
+                          <span className="text-[11px] text-[#64748B]">
+                            Compare how this concept builds across ages 8–16
+                          </span>
+                        </div>
 
-                  {/* Where You See It in Reality */}
-                  <div className="pt-5 border-t border-[#E6EBF2] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="text-xs font-semibold text-[#17243B]">
-                        03 · Where You See It in Reality
+                        {/* 3-Tier Switcher */}
+                        <div
+                          role="tablist"
+                          aria-label={`Learning level for ${selectedTopic.name}`}
+                          className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+                        >
+                          {LAUNCH_AGE_GROUPS.map((group) => {
+                            const isTierActive = activeTier === group.id;
+                            return (
+                              <button
+                                key={group.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={isTierActive}
+                                onClick={() => {
+                                  setActiveTier(group.id);
+                                  setRevealedCheckKey(null);
+                                }}
+                                className={`text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer ${
+                                  isTierActive
+                                    ? 'bg-[#315BE8] text-white border-[#315BE8]'
+                                    : 'bg-[#F6F9FF] text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50'
+                                }`}
+                              >
+                                <div className="text-xs font-bold">
+                                  {group.label}
+                                </div>
+                                <div
+                                  className={`text-[11px] font-mono ${
+                                    isTierActive
+                                      ? 'text-white/85'
+                                      : 'text-[#64748B]'
+                                  }`}
+                                >
+                                  {group.ageRange}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <p className="text-xs sm:text-sm text-[#64748B]">
-                        {selectedTopic.realLifeAnchor}
-                      </p>
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => scrollToId('experiments-activities')}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#315BE8] hover:text-[#2548C9] shrink-0 cursor-pointer"
-                    >
-                      <span>See Hands-On Experiments</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                      {/* Active Tier Learning Content */}
+                      <div className="rounded-xl bg-[#F6F9FF] border border-[#E6EBF2] p-5 space-y-4">
+                        <div className="space-y-1">
+                          <div className="text-[11px] font-mono font-bold text-[#315BE8] uppercase">
+                            Learning Objective · {activeTierDef.label} (
+                            {activeTierDef.ageRange})
+                          </div>
+                          <p className="text-sm font-bold text-[#17243B] leading-snug">
+                            {activeTierContent.learningObjective}
+                          </p>
+                        </div>
+
+                        <p className="text-sm text-[#17243B]/90 leading-relaxed">
+                          {activeTierContent.explanation}
+                        </p>
+
+                        <div className="p-3.5 rounded-lg bg-white border border-[#E6EBF2] space-y-1">
+                          <div className="text-[11px] font-mono font-bold text-[#16A6A0] uppercase">
+                            Core Takeaway
+                          </div>
+                          <p className="text-xs sm:text-sm font-semibold text-[#17243B]">
+                            {activeTierContent.keyConceptTakeaway}
+                          </p>
+                        </div>
+
+                        {/* Key Terminology */}
+                        <div className="space-y-2 pt-1">
+                          <div className="text-[11px] font-mono font-bold text-[#64748B] uppercase">
+                            Key Terms at This Level
+                          </div>
+                          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            {activeTierContent.keyTerms.map((item) => (
+                              <div
+                                key={item.term}
+                                className="p-3 rounded-lg bg-white border border-[#E6EBF2] space-y-1"
+                              >
+                                <dt className="text-xs font-bold text-[#17243B]">
+                                  {item.term}
+                                </dt>
+                                <dd className="text-[11px] text-[#64748B] leading-relaxed">
+                                  {item.meaning}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </div>
+
+                        {/* Practical Activity */}
+                        <div className="p-3.5 rounded-lg bg-white border border-[#E6EBF2] space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-mono font-bold text-[#315BE8] uppercase">
+                              Practical Activity
+                            </span>
+                            <span className="text-[11px] font-mono text-[#64748B]">
+                              {activeTierContent.practicalActivity.duration}
+                            </span>
+                          </div>
+                          <div className="text-sm font-bold text-[#17243B]">
+                            {activeTierContent.practicalActivity.title}
+                          </div>
+                          <p className="text-xs text-[#64748B] leading-relaxed">
+                            {activeTierContent.practicalActivity.summary}
+                          </p>
+                        </div>
+
+                        {/* Non-Graded Conceptual Knowledge Check */}
+                        <div className="p-3.5 rounded-lg bg-white border border-[#E6EBF2] space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-mono font-bold text-[#16A6A0] uppercase">
+                              Quick Concept Check (Self-Check)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRevealedCheckKey(
+                                  revealedCheckKey === checkKey
+                                    ? null
+                                    : checkKey
+                                )
+                              }
+                              className="text-xs font-semibold text-[#315BE8] hover:text-[#2548C9] cursor-pointer"
+                            >
+                              {revealedCheckKey === checkKey
+                                ? 'Hide Reasoning'
+                                : 'Show Reasoning'}
+                            </button>
+                          </div>
+                          <p className="text-xs sm:text-sm font-medium text-[#17243B] leading-relaxed">
+                            {activeTierContent.knowledgeCheck.prompt}
+                          </p>
+                          {revealedCheckKey === checkKey && (
+                            <p className="text-xs text-[#17243B]/90 bg-[#EAF8F7] border border-[#16A6A0]/30 rounded-lg p-3 leading-relaxed">
+                              {activeTierContent.knowledgeCheck.answerExplanation}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Underlying Mechanism Reference (preserved verbatim) */}
+                      <div className="pt-4 border-t border-[#E6EBF2] space-y-1.5">
+                        <div className="text-xs font-semibold text-[#17243B]">
+                          03 · Core Scientific Mechanism &amp; Reality Anchor
+                        </div>
+                        <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+                          {selectedTopic.coreMechanism}
+                        </p>
+                        <p className="text-xs text-[#64748B]">
+                          <strong className="text-[#17243B]">
+                            In Reality:{' '}
+                          </strong>
+                          {selectedTopic.realLifeAnchor}
+                        </p>
+                      </div>
+
+                      {/* Prerequisites & Cross-Discipline Connections */}
+                      {(activeScaffold.prerequisites.length > 0 ||
+                        activeScaffold.crossDisciplineConnections.length >
+                          0) && (
+                        <div className="pt-4 border-t border-[#E6EBF2] grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <div className="text-[11px] font-mono font-bold text-[#64748B] uppercase">
+                              Prerequisites
+                            </div>
+                            {activeScaffold.prerequisites.length === 0 ? (
+                              <p className="text-xs text-[#64748B]">
+                                Foundational entry topic — no prior STEM topic
+                                required.
+                              </p>
+                            ) : (
+                              <ul className="space-y-1.5">
+                                {activeScaffold.prerequisites.map((prereq) => (
+                                  <li
+                                    key={`${prereq.disciplineSlug}-${prereq.label}`}
+                                    className="text-xs text-[#64748B] leading-relaxed"
+                                  >
+                                    {prereq.disciplineSlug === disciplineSlug &&
+                                    prereq.topicId ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleSelectTopic(prereq.topicId!)
+                                        }
+                                        className="font-semibold text-[#315BE8] hover:underline cursor-pointer"
+                                      >
+                                        {prereq.label}
+                                      </button>
+                                    ) : (
+                                      <Link
+                                        href={`/learn/${prereq.disciplineSlug}#topic-categories`}
+                                        className="font-semibold text-[#315BE8] hover:underline"
+                                      >
+                                        {prereq.label} (
+                                        {getDisciplineCanonicalName(
+                                          prereq.disciplineSlug
+                                        )}
+                                        )
+                                      </Link>
+                                    )}
+                                    {prereq.note && (
+                                      <span> — {prereq.note}</span>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+
+                          <div className="space-y-2">
+                            <div className="text-[11px] font-mono font-bold text-[#64748B] uppercase">
+                              Cross-Discipline Connections
+                            </div>
+                            <ul className="space-y-1.5">
+                              {activeScaffold.crossDisciplineConnections.map(
+                                (conn) => (
+                                  <li
+                                    key={`${conn.disciplineSlug}-${conn.connection}`}
+                                    className="text-xs text-[#64748B] leading-relaxed"
+                                  >
+                                    <Link
+                                      href={`/learn/${conn.disciplineSlug}`}
+                                      className="font-semibold text-[#16A6A0] hover:underline"
+                                    >
+                                      {getDisciplineCanonicalName(
+                                        conn.disciplineSlug
+                                      )}
+                                    </Link>
+                                    <span> — {conn.connection}</span>
+                                  </li>
+                                )
+                              )}
+                            </ul>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Connected Projects & Resources */}
+                      {(activeScaffold.relatedProjectSlugs.length > 0 ||
+                        activeScaffold.relatedResourceSlugs.length > 0) && (
+                        <div className="pt-4 border-t border-[#E6EBF2] space-y-2.5">
+                          <div className="text-[11px] font-mono font-bold text-[#64748B] uppercase">
+                            Connected Projects &amp; Concept Guides
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {activeScaffold.relatedProjectSlugs.map((slug) => {
+                              const proj = getProjectBySlug(slug);
+                              if (!proj) return null;
+                              return (
+                                <Link
+                                  key={slug}
+                                  href={`/projects/${proj.slug}`}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F6F9FF] border border-[#E6EBF2] hover:border-[#315BE8]/50 text-xs font-semibold text-[#17243B] hover:text-[#315BE8] transition-colors"
+                                >
+                                  <span>Project: {proj.title}</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </Link>
+                              );
+                            })}
+                            {activeScaffold.relatedResourceSlugs.map((slug) => {
+                              const res = getResourceArticleBySlug(slug);
+                              if (!res) return null;
+                              return (
+                                <Link
+                                  key={slug}
+                                  href={`/resources/${res.slug}`}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E6EBF2] hover:border-[#16A6A0]/60 text-xs font-semibold text-[#17243B] hover:text-[#16A6A0] transition-colors"
+                                >
+                                  <span>Guide: {res.title}</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Interactive Activity Slots (Future-Ready Architecture) */}
+                      {activeScaffold.interactiveActivitySlots.length > 0 && (
+                        <div className="pt-4 border-t border-[#E6EBF2] space-y-2.5">
+                          <div className="text-[11px] font-mono font-bold text-[#64748B] uppercase">
+                            Interactive &amp; Virtual Lab Roadmap
+                          </div>
+                          <div className="space-y-2">
+                            {activeScaffold.interactiveActivitySlots.map(
+                              (slot) => (
+                                <div
+                                  key={slot.id}
+                                  className="p-3.5 rounded-xl bg-[#F6F9FF] border border-[#E6EBF2] space-y-1.5"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-[#17243B]">
+                                      {slot.title}
+                                    </span>
+                                    <span
+                                      className={`text-[11px] font-mono font-semibold ${
+                                        slot.status === 'available'
+                                          ? 'text-[#16A6A0]'
+                                          : 'text-[#64748B]'
+                                      }`}
+                                    >
+                                      {formatInteractiveActivityKind(
+                                        slot.activityType
+                                      )}{' '}
+                                      ·{' '}
+                                      {slot.status === 'available'
+                                        ? 'Available Now'
+                                        : 'Planned Slot'}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-[#64748B] leading-relaxed">
+                                    {slot.summary}
+                                  </p>
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                    <span className="text-[11px] font-mono text-[#64748B]">
+                                      Variables:{' '}
+                                      {slot.interactiveVariables.join(' · ')}
+                                    </span>
+                                    {slot.status === 'available' &&
+                                      slot.existingHref && (
+                                        <Link
+                                          href={slot.existingHref}
+                                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#315BE8] hover:text-[#2548C9]"
+                                        >
+                                          <span>Open Interactive Lab</span>
+                                          <ArrowRight className="w-3 h-3" />
+                                        </Link>
+                                      )}
+                                  </div>
+                                </div>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      {/* How the Underlying Mechanism Works */}
+                      <div className="pt-5 border-t border-[#E6EBF2] space-y-1.5">
+                        <div className="text-xs font-semibold text-[#315BE8]">
+                          02 · How the Underlying Mechanism Works
+                        </div>
+                        <p className="text-sm sm:text-[15px] text-[#64748B] leading-relaxed">
+                          {selectedTopic.coreMechanism}
+                        </p>
+                      </div>
+
+                      {/* Where You See It in Reality */}
+                      <div className="pt-5 border-t border-[#E6EBF2] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="text-xs font-semibold text-[#17243B]">
+                            03 · Where You See It in Reality
+                          </div>
+                          <p className="text-xs sm:text-sm text-[#64748B]">
+                            {selectedTopic.realLifeAnchor}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => scrollToId('experiments-activities')}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#315BE8] hover:text-[#2548C9] shrink-0 cursor-pointer"
+                        >
+                          <span>See Hands-On Experiments</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {/* Audited Age Calibration & Prerequisites for Non-Scaffolded Topics */}
+                      {activeProfile && (
+                        <div className="pt-5 border-t border-[#E6EBF2] space-y-3">
+                          <div className="text-xs font-semibold text-[#17243B]">
+                            04 · Recommended Age Levels &amp; Prerequisites
+                          </div>
+                          <div className="p-4 rounded-xl bg-[#F6F9FF] border border-[#E6EBF2] space-y-2">
+                            <div className="text-xs font-mono font-semibold text-[#315BE8]">
+                              {formatAgeGroupsLabel(
+                                activeProfile.applicableAgeGroups
+                              )}
+                            </div>
+                            {activeProfile.calibrationNote && (
+                              <p className="text-xs text-[#64748B] leading-relaxed">
+                                {activeProfile.calibrationNote}
+                              </p>
+                            )}
+                            {activeProfile.prerequisites.length > 0 && (
+                              <div className="pt-1 space-y-1">
+                                <div className="text-[11px] font-mono font-bold text-[#64748B] uppercase">
+                                  Recommended Foundations First
+                                </div>
+                                <ul className="space-y-1">
+                                  {activeProfile.prerequisites.map((prereq) => (
+                                    <li
+                                      key={`${prereq.disciplineSlug}-${prereq.label}`}
+                                      className="text-xs text-[#64748B]"
+                                    >
+                                      {prereq.disciplineSlug ===
+                                        disciplineSlug && prereq.topicId ? (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleSelectTopic(prereq.topicId!)
+                                          }
+                                          className="font-semibold text-[#315BE8] hover:underline cursor-pointer"
+                                        >
+                                          {prereq.label}
+                                        </button>
+                                      ) : (
+                                        <Link
+                                          href={`/learn/${prereq.disciplineSlug}#topic-categories`}
+                                          className="font-semibold text-[#315BE8] hover:underline"
+                                        >
+                                          {prereq.label} (
+                                          {getDisciplineCanonicalName(
+                                            prereq.disciplineSlug
+                                          )}
+                                          )
+                                        </Link>
+                                      )}
+                                      {prereq.note && (
+                                        <span> — {prereq.note}</span>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
             )}

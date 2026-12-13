@@ -33,9 +33,9 @@ const metadataBase = getMetadataBase();
 export const metadata: Metadata = {
   ...(metadataBase ? {metadataBase} : {}),
   ...buildPageMetadata({
-    title: 'Genustride Learn — Concept-Driven Practical Learning Platform',
+    title: 'Genustride Learn — Concept-Driven STEM Learning for Ages 8–16',
     description:
-      'Move beyond rote memorization. Explore mathematics, physics, chemistry, biology, technology, and engineering through real-world understanding and experiments.',
+      'Move beyond rote memorization. Explore Physics, Mathematics, Chemistry, Biology & Life Science, Technology & Computing, and Engineering & Innovation through visual concepts and hands-on experiments for school students aged 8–16.',
     path: '/',
     imageUrl: VERIFIED_PHOTOGRAPHY_INVENTORY.homeHero.url,
     imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.homeHero.alt,
@@ -49,6 +49,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${inter.variable} ${manrope.variable} ${jetbrainsMono.variable}`}
     >
       <body

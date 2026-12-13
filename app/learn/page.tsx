@@ -24,15 +24,15 @@ import {
 } from '@/lib/content-data';
 import {PROJECTS_DATA} from '@/lib/projects-data';
 import {ExploreFeaturedTopicsFilter} from '@/components/subject/explore-featured-topics-filter';
+import {
+  LAUNCH_AGE_GROUPS,
+  LAUNCH_AUDIENCE_SHORT_LABEL,
+  getLaunchDisciplines,
+} from '@/lib/learning-taxonomy';
 
-const SUBJECTS_LIST = [
-  SUBJECTS_DATA.mathematics,
-  SUBJECTS_DATA.physics,
-  SUBJECTS_DATA.chemistry,
-  SUBJECTS_DATA.biology,
-  SUBJECTS_DATA.technology,
-  SUBJECTS_DATA.engineering,
-];
+const SUBJECTS_LIST = getLaunchDisciplines().map(
+  (discipline) => SUBJECTS_DATA[discipline.slug]
+);
 
 const REAL_WORLD_EXAMPLES_HIGHLIGHT = [
   {
@@ -84,13 +84,13 @@ const PRACTICAL_EXPERIMENTS_HIGHLIGHT = [
     ...SUBJECTS_DATA.chemistry.experimentsAndActivities[0],
   },
   {
-    subject: 'Biology',
+    subject: 'Biology & Life Science',
     slug: 'biology' as SubjectCategorySlug,
     projectHref: '/projects/leaf-stomata-microscopy-and-osmosis',
     ...SUBJECTS_DATA.biology.experimentsAndActivities[0],
   },
   {
-    subject: 'Engineering',
+    subject: 'Engineering & Innovation',
     slug: 'engineering' as SubjectCategorySlug,
     projectHref: '/projects/load-test-a-structural-truss-bridge',
     ...SUBJECTS_DATA.engineering.experimentsAndActivities[0],
@@ -144,8 +144,8 @@ export default function ExploreLearningPage() {
                 <MetadataRow
                   items={[
                     {label: 'Explore Learning Hub', tone: 'primary'},
-                    {label: '6 Core Fields of Knowledge', tone: 'secondary'},
-                    {label: 'School · College · University', tone: 'neutral'},
+                    {label: '6 Core STEM Disciplines', tone: 'secondary'},
+                    {label: LAUNCH_AUDIENCE_SHORT_LABEL, tone: 'neutral'},
                   ]}
                 />
 
@@ -190,10 +190,9 @@ export default function ExploreLearningPage() {
                     How to Explore on Genustride Learn
                   </h2>
                   <p className="text-sm text-[#64748B] leading-relaxed">
-                    Whether you are studying for school or college classes,
-                    preparing for university engineering and science, or simply
-                    curious about how the world works, every subject follows our
-                    four-step progression:
+                    Designed for school students aged 8–16 across Explorer
+                    (8–10), Discoverer (11–13), and Innovator (14–16) levels,
+                    every discipline follows our four-step progression:
                   </p>
 
                   <ul className="divide-y divide-[#E6EBF2] border-t border-[#E6EBF2]">
@@ -232,10 +231,32 @@ export default function ExploreLearningPage() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
             <SectionHeading
               index="02"
-              kicker="Six Subject Categories"
+              kicker="Six STEM Disciplines · Ages 8–16"
               title="Choose a Field of Knowledge to Explore"
-              description="Each subject landing page includes its core topic categories, real-world connections, practical examples, hands-on experiments, and build projects."
+              description="Each subject landing page includes its core topic categories, real-world connections, practical examples, hands-on experiments, and build projects—structured for Explorer (8–10), Discoverer (11–13), and Innovator (14–16) learners."
             />
+
+            {/* Launch Age-Group Progression Strip (Explorer 8-10, Discoverer 11-13, Innovator 14-16) */}
+            <div className="rounded-2xl border border-[#E6EBF2] bg-white overflow-hidden grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#E6EBF2]">
+              {LAUNCH_AGE_GROUPS.map((group) => (
+                <div key={group.id} className="p-5 sm:p-6 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-mono font-bold text-[#315BE8]">
+                      LEVEL 0{group.order} · {group.label.toUpperCase()}
+                    </span>
+                    <span className="font-mono text-[#16A6A0] font-semibold">
+                      Ages {group.shortRange}
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-[#17243B]">
+                    {group.summary}
+                  </p>
+                  <p className="text-xs text-[#64748B] leading-relaxed">
+                    {group.learningFocus}
+                  </p>
+                </div>
+              ))}
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
               {SUBJECTS_LIST.map((subject) => (

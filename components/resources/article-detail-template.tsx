@@ -26,6 +26,11 @@ import {
 } from '@/lib/resources-data';
 import {getProjectBySlug} from '@/lib/projects-data';
 import {ArticleReasoningChallenge} from '@/components/resources/article-reasoning-challenge';
+import {
+  formatAgeGroupsLabel,
+  getDisciplineCanonicalName,
+} from '@/lib/learning-taxonomy';
+import {getScaffoldsForResourceSlug} from '@/lib/curriculum-scaffolding';
 
 export function ArticleDetailTemplate({
   article,
@@ -33,6 +38,7 @@ export function ArticleDetailTemplate({
   article: ResourceArticleData;
 }) {
   const companionProject = getProjectBySlug(article.relatedProjectSlug);
+  const connectedTopics = getScaffoldsForResourceSlug(article.slug);
   const relatedArticles = article.relatedArticleSlugs
     .map((slug) => getResourceArticleBySlug(slug))
     .filter((a): a is ResourceArticleData => Boolean(a));
@@ -88,6 +94,10 @@ export function ArticleDetailTemplate({
                 items={[
                   {label: article.category, tone: 'primary'},
                   {label: article.subjectLabel, tone: 'secondary'},
+                  {
+                    label: formatAgeGroupsLabel(article.ageGroups),
+                    tone: 'neutral',
+                  },
                   {label: article.readingTime, tone: 'neutral', mono: true},
                 ]}
               />
@@ -221,6 +231,34 @@ export function ArticleDetailTemplate({
               prompt={article.thinkingChallenge.prompt}
               reasoningGuide={article.thinkingChallenge.reasoningGuide}
             />
+
+            {/* Connected Curriculum Topics (3-Level Progression Links) */}
+            {connectedTopics.length > 0 && (
+              <div className="p-5 sm:p-6 rounded-2xl bg-[#F6F9FF] border border-[#E6EBF2] space-y-3">
+                <div className="text-xs font-mono font-bold text-[#315BE8] uppercase">
+                  Connected Age-Tiered Curriculum Topics
+                </div>
+                <p className="text-xs sm:text-sm text-[#64748B]">
+                  Explore how the concepts in this article progress across
+                  Explorer (8–10), Discoverer (11–13), and Innovator (14–16):
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {connectedTopics.map((topic) => (
+                    <Link
+                      key={`${topic.disciplineSlug}:${topic.topicId}`}
+                      href={`/learn/${topic.disciplineSlug}#topic-categories`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E6EBF2] hover:border-[#315BE8]/50 text-xs font-semibold text-[#17243B] hover:text-[#315BE8] transition-colors"
+                    >
+                      <span>
+                        {getDisciplineCanonicalName(topic.disciplineSlug)}:{' '}
+                        {topic.title}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Companion Hands-On Experiment Banner */}
             {companionProject && (

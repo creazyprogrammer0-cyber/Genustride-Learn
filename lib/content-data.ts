@@ -1,5 +1,12 @@
 import {SubjectCategorySlug} from './design-tokens';
 import {VERIFIED_PHOTOGRAPHY_INVENTORY} from './photography-inventory';
+import {
+  ACTIVE_LAUNCH_SECTOR_ID,
+  LAUNCH_AUDIENCE_SCOPE_LABEL,
+  resolveDisciplineSlug,
+  type AgeGroupId,
+  type EducationSectorId,
+} from './learning-taxonomy';
 
 export const PLATFORM_IMAGES = {
   heroCuriousLearners: VERIFIED_PHOTOGRAPHY_INVENTORY.homeHero.url,
@@ -112,6 +119,8 @@ export interface SubjectPageContent {
   title: string;
   shortTitle: string;
   disciplineCode: string;
+  sectorId: EducationSectorId;
+  ageGroups: readonly AgeGroupId[];
   levelScope: string;
   accentColor: 'blue' | 'teal' | 'amber';
   heroHeadline: string;
@@ -150,8 +159,10 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
     route: '/learn/physics',
     title: 'Physics',
     shortTitle: 'Physics',
-    disciplineCode: 'PHY-02',
-    levelScope: 'School · College · University',
+    disciplineCode: 'PHY-01',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    levelScope: LAUNCH_AUDIENCE_SCOPE_LABEL,
     accentColor: 'blue',
     heroHeadline: 'Understand the Forces That Shape Our World.',
     heroSubheadline:
@@ -393,7 +404,7 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
         id: 'phy-proj-1',
         title: 'Tabletop Optical Spectrometer & Focal Length Bench',
         subject: 'Physics · Optics',
-        level: 'School · College',
+        level: 'Discoverer (11–13) · Innovator (14–16)',
         duration: '45 min build',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.projectElectricCircuit.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.projectElectricCircuit.alt,
@@ -407,7 +418,7 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
         id: 'phy-proj-2',
         title: 'Instrumented DC Motor & Back-EMF Efficiency Tester',
         subject: 'Physics · Electromagnetism',
-        level: 'College · University',
+        level: 'Innovator (14–16)',
         duration: '60 min build',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.projectDcElectricMotor.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.projectDcElectricMotor.alt,
@@ -448,8 +459,10 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
     route: '/learn/mathematics',
     title: 'Mathematics',
     shortTitle: 'Mathematics',
-    disciplineCode: 'MAT-01',
-    levelScope: 'School · College · University',
+    disciplineCode: 'MAT-02',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    levelScope: LAUNCH_AUDIENCE_SCOPE_LABEL,
     accentColor: 'blue',
     heroHeadline: 'See the Hidden Patterns and Logic Behind Reality.',
     heroSubheadline:
@@ -690,8 +703,8 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
       {
         id: 'mat-proj-1',
         title: 'Seasonal Solar Panel Tilt & Azimuth Mathematical Optimizer',
-        subject: 'Mathematics · Trigonometry & Calculus',
-        level: 'College · University',
+        subject: 'Mathematics · Trigonometry & Rates of Change',
+        level: 'Innovator (14–16)',
         duration: '45 min project',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.projectMathPatternsNature.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.projectMathPatternsNature.alt,
@@ -705,7 +718,7 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
         id: 'mat-proj-2',
         title: 'Warren Truss Load Distribution & Vector Calculator',
         subject: 'Mathematics · Geometry & Engineering',
-        level: 'School · College',
+        level: 'Discoverer (11–13) · Innovator (14–16)',
         duration: '50 min project',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.projectTrussBridge.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.projectTrussBridge.alt,
@@ -747,7 +760,9 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
     title: 'Chemistry',
     shortTitle: 'Chemistry',
     disciplineCode: 'CHM-03',
-    levelScope: 'School · College · University',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    levelScope: LAUNCH_AUDIENCE_SCOPE_LABEL,
     accentColor: 'teal',
     heroHeadline: 'Decode the Molecular Architecture of Matter.',
     heroSubheadline:
@@ -980,7 +995,7 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
         id: 'chm-proj-1',
         title: 'Solar-Powered Water Conductivity & Salinity Titration Kit',
         subject: 'Chemistry · Water Treatment',
-        level: 'College · University',
+        level: 'Innovator (14–16)',
         duration: '45 min build',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.projectWaterFiltration.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.projectWaterFiltration.alt,
@@ -994,7 +1009,7 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
         id: 'chm-proj-2',
         title: 'Multi-Cell Electrochemical Battery Array Under Load',
         subject: 'Chemistry · Electrochemistry',
-        level: 'School · College',
+        level: 'Discoverer (11–13) · Innovator (14–16)',
         duration: '40 min build',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.chemistrySecondaryReaction.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.chemistrySecondaryReaction.alt,
@@ -1036,7 +1051,9 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
     title: 'Biology & Life Science',
     shortTitle: 'Biology',
     disciplineCode: 'BIO-04',
-    levelScope: 'School · College · University',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    levelScope: LAUNCH_AUDIENCE_SCOPE_LABEL,
     accentColor: 'teal',
     heroHeadline: 'Explore How Living Systems Function, Adapt, and Thrive.',
     heroSubheadline:
@@ -1258,8 +1275,8 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
       {
         id: 'bio-proj-1',
         title: 'Comparative Botanical Stomatal Atlas of Local Plant Species',
-        subject: 'Biology · Cellular Microscopy',
-        level: 'School · College',
+        subject: 'Biology & Life Science · Cellular Microscopy',
+        level: 'Discoverer (11–13) · Innovator (14–16)',
         duration: '45 min project',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.projectLeafStomata.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.projectLeafStomata.alt,
@@ -1272,8 +1289,8 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
       {
         id: 'bio-proj-2',
         title: 'Root Zone Growth & Soil Salinity Tolerance Investigation',
-        subject: 'Biology · Agriculture & Ecology',
-        level: 'College · University',
+        subject: 'Biology & Life Science · Agriculture & Ecology',
+        level: 'Discoverer (11–13) · Innovator (14–16)',
         duration: 'Multi-day observation',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.biologySecondaryLab.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.biologySecondaryLab.alt,
@@ -1315,7 +1332,9 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
     title: 'Technology & Computing',
     shortTitle: 'Technology',
     disciplineCode: 'TEC-05',
-    levelScope: 'School · College · University',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    levelScope: LAUNCH_AUDIENCE_SCOPE_LABEL,
     accentColor: 'blue',
     heroHeadline: 'Understand How Digital Systems Compute, Connect, and Automate.',
     heroSubheadline:
@@ -1537,8 +1556,8 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
       {
         id: 'tec-proj-1',
         title: 'Microcontroller Ultrasonic Distance & Environmental Data Logger',
-        subject: 'Technology · Computer Systems & Programming',
-        level: 'College · University',
+        subject: 'Technology & Computing · Systems & Programming',
+        level: 'Innovator (14–16)',
         duration: '60 min build',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.projectUltrasonicLogger.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.projectUltrasonicLogger.alt,
@@ -1551,8 +1570,8 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
       {
         id: 'tec-proj-2',
         title: 'Cryptographic Hash & Cipher Verification Sandbox',
-        subject: 'Technology · Cybersecurity & Algorithms',
-        level: 'School · College',
+        subject: 'Technology & Computing · Cybersecurity & Algorithms',
+        level: 'Innovator (14–16)',
         duration: '40 min project',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.techSecondaryBinaryLogic.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.techSecondaryBinaryLogic.alt,
@@ -1594,7 +1613,9 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
     title: 'Engineering & Innovation',
     shortTitle: 'Engineering',
     disciplineCode: 'ENG-06',
-    levelScope: 'School · College · University',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    levelScope: LAUNCH_AUDIENCE_SCOPE_LABEL,
     accentColor: 'amber',
     heroHeadline: 'Turn Scientific Understanding Into Practical Solutions.',
     heroSubheadline:
@@ -1816,8 +1837,8 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
       {
         id: 'eng-proj-1',
         title: 'Scale Truss Bridge Prototype & Force Vector Analysis',
-        subject: 'Engineering · Civil & Mechanical',
-        level: 'School · College · University',
+        subject: 'Engineering & Innovation · Civil & Mechanical',
+        level: 'Discoverer (11–13) · Innovator (14–16)',
         duration: '60 min build',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.projectTrussBridge.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.projectTrussBridge.alt,
@@ -1830,8 +1851,8 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
       {
         id: 'eng-proj-2',
         title: 'Autonomous Solar-Powered Water Quality & Salinity Probe',
-        subject: 'Engineering · Electrical & Electronics',
-        level: 'College · University',
+        subject: 'Engineering & Innovation · Electrical & Electronics',
+        level: 'Innovator (14–16)',
         duration: '45 min build',
         imageSrc: VERIFIED_PHOTOGRAPHY_INVENTORY.projectSolarEnergy.url,
         imageAlt: VERIFIED_PHOTOGRAPHY_INVENTORY.projectSolarEnergy.alt,
@@ -1872,14 +1893,7 @@ export const SUBJECTS_DATA: Record<SubjectCategorySlug, SubjectPageContent> = {
  * Helper to resolve both canonical (/learn/biology) and legacy slugs (biology-life-science)
  */
 export function resolveSubjectSlug(rawSlug: string): SubjectCategorySlug {
-  const normalized = rawSlug.toLowerCase().trim();
-  if (normalized === 'biology-life-science') return 'biology';
-  if (normalized === 'technology-computing') return 'technology';
-  if (normalized === 'engineering-innovation') return 'engineering';
-  if (normalized in SUBJECTS_DATA) {
-    return normalized as SubjectCategorySlug;
-  }
-  return 'physics';
+  return resolveDisciplineSlug(rawSlug);
 }
 
 /**
@@ -1891,6 +1905,8 @@ export const EXPLORE_FEATURED_TOPICS = [
     subjectSlug: 'physics' as SubjectCategorySlug,
     subjectName: 'Physics',
     topicCategory: 'Optics',
+    ageGroups: ['explorer', 'discoverer'] as readonly AgeGroupId[],
+    primaryAgeGroup: 'explorer' as AgeGroupId,
     title: 'How Lenses & Prisms Bend Light to Help Us See',
     whyItMatters:
       'Connects Snell’s Law of refraction to corrective eyeglasses, compound microscopes, cameras, and high-speed fiber-optic cables.',
@@ -1901,6 +1917,8 @@ export const EXPLORE_FEATURED_TOPICS = [
     subjectSlug: 'physics' as SubjectCategorySlug,
     subjectName: 'Physics',
     topicCategory: 'Electricity & Magnetism',
+    ageGroups: ['discoverer', 'innovator'] as readonly AgeGroupId[],
+    primaryAgeGroup: 'discoverer' as AgeGroupId,
     title: 'How Electric Motors & Generators Convert Energy',
     whyItMatters:
       'Explains how magnetic fields push current-carrying coils to spin fans, pumps, and electric vehicles—and how power plants generate electricity.',
@@ -1911,6 +1929,8 @@ export const EXPLORE_FEATURED_TOPICS = [
     subjectSlug: 'mathematics' as SubjectCategorySlug,
     subjectName: 'Mathematics',
     topicCategory: 'Geometry & Trigonometry',
+    ageGroups: ['explorer', 'discoverer', 'innovator'] as readonly AgeGroupId[],
+    primaryAgeGroup: 'discoverer' as AgeGroupId,
     title: 'Triangles, Vectors & Proportions in Architecture and Bridges',
     whyItMatters:
       'Shows why geometric rigidity and trigonometric force components prevent bridges and buildings from collapsing under load.',
@@ -1921,6 +1941,8 @@ export const EXPLORE_FEATURED_TOPICS = [
     subjectSlug: 'chemistry' as SubjectCategorySlug,
     subjectName: 'Chemistry',
     topicCategory: 'Reactions, Batteries & Water Treatment',
+    ageGroups: ['discoverer', 'innovator'] as readonly AgeGroupId[],
+    primaryAgeGroup: 'discoverer' as AgeGroupId,
     title: 'Electrochemistry & Ionic Equilibrium in Batteries and Clean Water',
     whyItMatters:
       'Links electron transfer and dissolved ions to rechargeable solar batteries and safe drinking-water filtration.',
@@ -1931,6 +1953,8 @@ export const EXPLORE_FEATURED_TOPICS = [
     subjectSlug: 'biology' as SubjectCategorySlug,
     subjectName: 'Biology & Life Science',
     topicCategory: 'Cells, Ecology & Agriculture',
+    ageGroups: ['explorer', 'discoverer'] as readonly AgeGroupId[],
+    primaryAgeGroup: 'explorer' as AgeGroupId,
     title: 'Cellular Osmosis, Stomata & Nutrient Cycles in Agriculture',
     whyItMatters:
       'Reveals how crop roots absorb water and minerals, how soil microbes fix nitrogen, and how plants adapt to drought and salinity.',
@@ -1941,10 +1965,24 @@ export const EXPLORE_FEATURED_TOPICS = [
     subjectSlug: 'technology' as SubjectCategorySlug,
     subjectName: 'Technology & Computing',
     topicCategory: 'Algorithms, Systems & Security',
+    ageGroups: ['discoverer', 'innovator'] as readonly AgeGroupId[],
+    primaryAgeGroup: 'innovator' as AgeGroupId,
     title: 'From Binary Logic & Sensors to Internet Routing and Encryption',
     whyItMatters:
       'Demystifies how microcontrollers digitize physical signals, how packets cross the internet, and how cryptography secures data.',
     coreQuestion: 'How do computers represent, route, and protect real-world information?',
+  },
+  {
+    id: 'ft-hydraulics-bridges',
+    subjectSlug: 'engineering' as SubjectCategorySlug,
+    subjectName: 'Engineering & Innovation',
+    topicCategory: 'Mechanical Systems & Civil Structures',
+    ageGroups: ['explorer', 'discoverer', 'innovator'] as readonly AgeGroupId[],
+    primaryAgeGroup: 'discoverer' as AgeGroupId,
+    title: 'How Hydraulics, Trusses & Solar Micro-Grids Solve Real Problems',
+    whyItMatters:
+      'Shows how engineers combine fluid pressure, structural geometry, and solar energy to lift heavy loads, span rivers, and power communities.',
+    coreQuestion: 'How do engineers turn scientific laws into safe, working machines and structures?',
   },
 ] as const;
 
@@ -1956,7 +1994,8 @@ export const SUGGESTED_LEARNING_PATHS = [
     id: 'path-energy-machines',
     pathNumber: 'PATH 01',
     title: 'How Energy, Electricity & Machines Power the Modern World',
-    audience: 'School · College · Curious Learners',
+    ageGroups: ['explorer', 'discoverer'] as readonly AgeGroupId[],
+    audience: 'Explorer (8–10) · Discoverer (11–13)',
     summary:
       'Trace energy from fundamental forces and electrochemical batteries to spinning electric motors and renewable solar micro-grids.',
     steps: [
@@ -1974,7 +2013,7 @@ export const SUGGESTED_LEARNING_PATHS = [
       },
       {
         step: '3',
-        subject: 'Engineering',
+        subject: 'Engineering & Innovation',
         slug: 'engineering' as SubjectCategorySlug,
         topic: 'Electrical Systems & Renewable Energy (Designing solar-powered devices)',
       },
@@ -1984,7 +2023,8 @@ export const SUGGESTED_LEARNING_PATHS = [
     id: 'path-water-life-environment',
     pathNumber: 'PATH 02',
     title: 'Water, Living Ecosystems & Sustainable Agriculture',
-    audience: 'School · College · University',
+    ageGroups: ['explorer', 'discoverer', 'innovator'] as readonly AgeGroupId[],
+    audience: 'Explorer (8–10) · Discoverer (11–13) · Innovator (14–16)',
     summary:
       'Understand water from its molecular hydrogen bonds and treatment chemistry to cellular osmosis, crop nutrition, and environmental sensors.',
     steps: [
@@ -1996,13 +2036,13 @@ export const SUGGESTED_LEARNING_PATHS = [
       },
       {
         step: '2',
-        subject: 'Biology',
+        subject: 'Biology & Life Science',
         slug: 'biology' as SubjectCategorySlug,
         topic: 'Cells, Microorganisms, Agriculture & Ecosystems',
       },
       {
         step: '3',
-        subject: 'Engineering',
+        subject: 'Engineering & Innovation',
         slug: 'engineering' as SubjectCategorySlug,
         topic: 'Smart Devices & Environmental Water Quality Instrumentation',
       },
@@ -2012,15 +2052,16 @@ export const SUGGESTED_LEARNING_PATHS = [
     id: 'path-structures-design',
     pathNumber: 'PATH 03',
     title: 'Geometry, Forces & Resilient Civil Infrastructure',
-    audience: 'School · College · University',
+    ageGroups: ['discoverer', 'innovator'] as readonly AgeGroupId[],
+    audience: 'Discoverer (11–13) · Innovator (14–16)',
     summary:
-      'Connect geometric ratios, trigonometry, and calculus optimization directly to structural mechanics, bridges, and river hydraulics.',
+      'Connect geometric ratios, trigonometry, and rates of change directly to structural mechanics, bridges, and river hydraulics.',
     steps: [
       {
         step: '1',
         subject: 'Mathematics',
         slug: 'mathematics' as SubjectCategorySlug,
-        topic: 'Geometry, Trigonometry & Calculus (Vectors, triangulation, and optimization)',
+        topic: 'Geometry, Trigonometry & Rates of Change (Vectors, triangulation, and optimization)',
       },
       {
         step: '2',
@@ -2030,7 +2071,7 @@ export const SUGGESTED_LEARNING_PATHS = [
       },
       {
         step: '3',
-        subject: 'Engineering',
+        subject: 'Engineering & Innovation',
         slug: 'engineering' as SubjectCategorySlug,
         topic: 'Civil Engineering & Mechanical Systems (Load-testing truss bridges)',
       },
@@ -2040,7 +2081,8 @@ export const SUGGESTED_LEARNING_PATHS = [
     id: 'path-computation-automation',
     pathNumber: 'PATH 04',
     title: 'Mathematical Logic, Algorithms & Intelligent Automation',
-    audience: 'College · University · Independent Learners',
+    ageGroups: ['innovator'] as readonly AgeGroupId[],
+    audience: 'Innovator (14–16)',
     summary:
       'Move from algebra, probability, and binary logic gates to software algorithms, network security, electronics, and robotics.',
     steps: [
@@ -2052,13 +2094,13 @@ export const SUGGESTED_LEARNING_PATHS = [
       },
       {
         step: '2',
-        subject: 'Technology',
+        subject: 'Technology & Computing',
         slug: 'technology' as SubjectCategorySlug,
         topic: 'Programming, Computer Systems, Algorithms, Networking & Cybersecurity',
       },
       {
         step: '3',
-        subject: 'Engineering',
+        subject: 'Engineering & Innovation',
         slug: 'engineering' as SubjectCategorySlug,
         topic: 'Electronics & Robotics (Sensors, microcontrollers, and closed-loop automation)',
       },

@@ -1,4 +1,10 @@
 import { VERIFIED_PHOTOGRAPHY_INVENTORY } from './photography-inventory';
+import {
+  ACTIVE_LAUNCH_SECTOR_ID,
+  type AgeGroupId,
+  type DisciplineSlug,
+  type EducationSectorId,
+} from './learning-taxonomy';
 
 export type ProjectCategorySlug =
   | 'engineering'
@@ -46,8 +52,11 @@ export interface ProjectDetailData {
   subtitle: string;
   category: ProjectCategorySlug;
   categoryLabel: string;
-  subjectSlug: string;
+  subjectSlug: DisciplineSlug;
   subjectLabel: string;
+  sectorId: EducationSectorId;
+  ageGroups: readonly AgeGroupId[];
+  primaryAgeGroup: AgeGroupId;
   difficulty: ProjectDifficulty;
   isBeginnerFriendly: boolean;
   isFeatured: boolean;
@@ -168,6 +177,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Science Activities',
     subjectSlug: 'physics',
     subjectLabel: 'Physics & Electronics',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer'],
+    primaryAgeGroup: 'explorer',
     difficulty: 'Beginner',
     isBeginnerFriendly: true,
     isFeatured: true,
@@ -396,6 +408,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Science Activities',
     subjectSlug: 'chemistry',
     subjectLabel: 'Chemistry & Environmental Science',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer'],
+    primaryAgeGroup: 'explorer',
     difficulty: 'Beginner',
     isBeginnerFriendly: true,
     isFeatured: true,
@@ -618,6 +633,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Engineering Projects',
     subjectSlug: 'engineering',
     subjectLabel: 'Engineering & Fluid Mechanics',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer'],
+    primaryAgeGroup: 'discoverer',
     difficulty: 'Beginner',
     isBeginnerFriendly: true,
     isFeatured: true,
@@ -839,6 +857,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Engineering Projects',
     subjectSlug: 'engineering',
     subjectLabel: 'Engineering & Physics',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['discoverer', 'innovator'],
+    primaryAgeGroup: 'innovator',
     difficulty: 'Intermediate',
     isBeginnerFriendly: false,
     isFeatured: true,
@@ -1053,6 +1074,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Technology Projects',
     subjectSlug: 'technology',
     subjectLabel: 'Technology & Earth Science',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer'],
+    primaryAgeGroup: 'explorer',
     difficulty: 'Beginner',
     isBeginnerFriendly: true,
     isFeatured: true,
@@ -1280,6 +1304,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Mathematics Challenges',
     subjectSlug: 'mathematics',
     subjectLabel: 'Mathematics & Biology',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['explorer', 'discoverer', 'innovator'],
+    primaryAgeGroup: 'discoverer',
     difficulty: 'Beginner',
     isBeginnerFriendly: true,
     isFeatured: true,
@@ -1482,6 +1509,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Engineering Projects',
     subjectSlug: 'engineering',
     subjectLabel: 'Engineering & Mathematics',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['discoverer', 'innovator'],
+    primaryAgeGroup: 'innovator',
     difficulty: 'Intermediate',
     isBeginnerFriendly: false,
     isFeatured: false,
@@ -1670,6 +1700,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Science Activities',
     subjectSlug: 'physics',
     subjectLabel: 'Physics & Engineering',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['discoverer', 'innovator'],
+    primaryAgeGroup: 'innovator',
     difficulty: 'Intermediate',
     isBeginnerFriendly: false,
     isFeatured: false,
@@ -1851,6 +1884,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Technology Projects',
     subjectSlug: 'technology',
     subjectLabel: 'Technology & Computing',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['innovator'],
+    primaryAgeGroup: 'innovator',
     difficulty: 'Intermediate',
     isBeginnerFriendly: false,
     isFeatured: false,
@@ -2032,6 +2068,9 @@ export const PROJECTS_DATA: ProjectDetailData[] = [
     categoryLabel: 'Science Activities',
     subjectSlug: 'biology',
     subjectLabel: 'Biology & Life Science',
+    sectorId: ACTIVE_LAUNCH_SECTOR_ID,
+    ageGroups: ['discoverer', 'innovator'],
+    primaryAgeGroup: 'discoverer',
     difficulty: 'Beginner',
     isBeginnerFriendly: true,
     isFeatured: false,

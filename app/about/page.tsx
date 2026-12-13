@@ -393,15 +393,18 @@ export default function AboutPage() {
 
                 <div className="space-y-4 text-sm sm:text-[15px] text-[#64748B] leading-relaxed">
                   <p>
-                    Our initial focus is supporting school, college, university,
-                    and independent learners in{' '}
-                    <strong className="text-[#17243B]">Bangladesh</strong>. We
-                    ground our scientific and engineering examples in contexts
-                    learners can observe around them every day—from multi-layer
-                    water filtration, solar home systems, and coastal salinity
-                    osmosis to river bridge trusses and monsoon meteorology—while
-                    presenting every concept in clear, international-standard
-                    English.
+                    Our initial launch focus is supporting school students aged
+                    8–16 in{' '}
+                    <strong className="text-[#17243B]">Bangladesh</strong>{' '}
+                    across three progressive learning levels—Explorer (8–10),
+                    Discoverer (11–13), and Innovator (14–16)—with an extensible
+                    educational foundation ready to expand to additional
+                    education sectors in the future. We ground our scientific
+                    and engineering examples in contexts learners can observe
+                    around them every day—from multi-layer water filtration,
+                    solar home systems, and coastal salinity osmosis to river
+                    bridge trusses and monsoon meteorology—while presenting
+                    every concept in clear, international-standard English.
                   </p>
                   <p>
                     <strong className="text-[#17243B]">
@@ -439,7 +442,7 @@ export default function AboutPage() {
                     title: 'Open Concept & Experiment Platform',
                     status: 'Active Today',
                     description:
-                      'Developing concept-driven subject hubs across Mathematics, Physics, Chemistry, Biology, Technology, and Engineering alongside safe, reproducible home and classroom experiment guides.',
+                      'Developing concept-driven subject hubs for school students aged 8–16 across Physics, Mathematics, Chemistry, Biology & Life Science, Technology & Computing, and Engineering & Innovation alongside safe, reproducible home and classroom experiment guides.',
                   },
                   {
                     phase: 'HORIZON 02 · INTERACTIVE LEARNING & LABS',

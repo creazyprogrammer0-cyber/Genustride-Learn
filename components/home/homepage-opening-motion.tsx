@@ -9,19 +9,35 @@ const WAVE_SENTENCE_TEXT = 'Discover how knowledge works in the real world.';
 const WAVE_SENTENCE_WORDS = WAVE_SENTENCE_TEXT.split(' ');
 
 /**
- * Captured once when the document/bundle initially loads in the browser tab.
- * - If the user loads or refreshes directly on `/`, INITIAL_DOCUMENT_PATHNAME is `'/'`.
- * - If the user loads/refreshes on another route (e.g., `/learn`) and later clicks a link to `/`,
- *   INITIAL_DOCUMENT_PATHNAME is `'/learn'`, so the homepage splash screen will not trigger on link clicks.
- * - Once the homepage splash plays once in the current document load, `hasConsumedHomepageLoadAnimation`
- *   becomes `true`, preventing the animation from re-triggering on any subsequent in-app navigation to `/`.
+ * Tracks whether the homepage opening splash has already played (or been skipped)
+ * in the current browser document session.
+ * - Direct load or browser refresh on `/` plays the animation once after hydration.
+ * - Navigating to `/` via internal links (or loading another route first and
+ *   clicking Home) will NOT trigger the splash screen.
  */
-const INITIAL_DOCUMENT_PATHNAME =
-  typeof window !== 'undefined'
-    ? window.location.pathname.replace(/\/+$/, '') || '/'
-    : '/';
-
 let hasConsumedHomepageLoadAnimation = false;
+
+function normalizePathname(rawPathname: string): string {
+  return (
+    rawPathname
+      .replace(/\/index\.html$/i, '')
+      .replace(/\/+$/, '') || '/'
+  );
+}
+
+function getInitialDocumentPathname(): string {
+  if (typeof window === 'undefined') return '/';
+  try {
+    const navEntries = window.performance?.getEntriesByType?.('navigation');
+    const navEntry = navEntries?.[0] as PerformanceNavigationTiming | undefined;
+    if (navEntry?.name) {
+      return normalizePathname(new URL(navEntry.name).pathname);
+    }
+  } catch {
+    // Fallback to current location pathname if Navigation Timing is unavailable
+  }
+  return normalizePathname(window.location.pathname);
+}
 
 /**
  * Interactive HTML5 Canvas that renders a Space Background Wave with an orbital
@@ -253,40 +269,72 @@ function SpaceWaveCanvas() {
  */
 export function HomepageOpeningMotion() {
   const {reduceMotion} = useMotionSystem();
+  // Always start in 'idle' so SSR HTML and initial client hydration match 100%.
   const [overlayPhase, setOverlayPhase] = useState<
-    'playing' | 'exiting' | 'hidden'
-  >(() => {
-    if (typeof window === 'undefined') {
-      return 'playing';
-    }
-    const isInitialRefreshOnHomepage =
-      INITIAL_DOCUMENT_PATHNAME === '/' && !hasConsumedHomepageLoadAnimation;
-    return isInitialRefreshOnHomepage ? 'playing' : 'hidden';
-  });
+    'idle' | 'playing' | 'exiting' | 'hidden'
+  >('idle');
+  const dismissTimerRef = useRef<number | null>(null);
 
   const dismissOverlay = useCallback(() => {
     hasConsumedHomepageLoadAnimation = true;
     setOverlayPhase('exiting');
-    window.setTimeout(() => {
+    if (dismissTimerRef.current !== null) {
+      window.clearTimeout(dismissTimerRef.current);
+    }
+    dismissTimerRef.current = window.setTimeout(() => {
+      dismissTimerRef.current = null;
       setOverlayPhase('hidden');
     }, 620);
   }, []);
 
   useEffect(() => {
-    if (overlayPhase !== 'playing') return;
+    return () => {
+      if (dismissTimerRef.current !== null) {
+        window.clearTimeout(dismissTimerRef.current);
+      }
+    };
+  }, []);
 
-    // Mark consumed on the first animation frame after mount so client-side
-    // navigations back to `/` never replay the splash screen.
-    const rafId = window.requestAnimationFrame(() => {
+  // Decide on mount (client-only after hydration) whether this document load
+  // started directly on `/` (refresh / direct entry) vs. internal navigation.
+  useEffect(() => {
+    const prefersReducedMotion =
+      reduceMotion ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const currentPath = normalizePathname(window.location.pathname);
+    const initialPath = getInitialDocumentPathname();
+
+    const shouldPlay =
+      !prefersReducedMotion &&
+      !hasConsumedHomepageLoadAnimation &&
+      initialPath === '/' &&
+      currentPath === '/';
+
+    if (!shouldPlay) {
       hasConsumedHomepageLoadAnimation = true;
+      return;
+    }
+
+    // Schedule via rAF so React StrictMode double-mount cleanup cancels safely
+    // without consuming the one-time animation flag prematurely.
+    const startRaf = window.requestAnimationFrame(() => {
+      hasConsumedHomepageLoadAnimation = true;
+      setOverlayPhase('playing');
     });
+
+    return () => {
+      window.cancelAnimationFrame(startRaf);
+    };
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    if (overlayPhase !== 'playing') return;
 
     if (reduceMotion) {
       const immediateTimer = window.setTimeout(() => {
         setOverlayPhase('hidden');
       }, 0);
       return () => {
-        window.cancelAnimationFrame(rafId);
         window.clearTimeout(immediateTimer);
       };
     }
@@ -300,7 +348,6 @@ export function HomepageOpeningMotion() {
     }, 4020);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
       window.clearTimeout(exitTimer);
       window.clearTimeout(hideTimer);
     };
@@ -308,7 +355,7 @@ export function HomepageOpeningMotion() {
 
   // Allow Escape key to dismiss opening screen immediately
   useEffect(() => {
-    if (overlayPhase === 'hidden') return;
+    if (overlayPhase === 'idle' || overlayPhase === 'hidden') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         dismissOverlay();
@@ -318,7 +365,7 @@ export function HomepageOpeningMotion() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [overlayPhase, dismissOverlay]);
 
-  if (reduceMotion || overlayPhase === 'hidden') {
+  if (reduceMotion || overlayPhase === 'idle' || overlayPhase === 'hidden') {
     return null;
   }
 

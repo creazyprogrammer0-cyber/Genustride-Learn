@@ -11,11 +11,21 @@ import {
   SubjectCategorySlug,
 } from '@/components/design-system';
 
+import {
+  formatAgeGroupsLabel,
+  getLaunchAgeGroups,
+  getLaunchDisciplines,
+  isAgeGroupMatch,
+  type AgeGroupId,
+} from '@/lib/learning-taxonomy';
+
 export interface ExploreFeaturedTopicItem {
   readonly id: string;
   readonly subjectSlug: SubjectCategorySlug;
   readonly subjectName: string;
   readonly topicCategory: string;
+  readonly ageGroups: readonly AgeGroupId[];
+  readonly primaryAgeGroup: AgeGroupId;
   readonly title: string;
   readonly whyItMatters: string;
   readonly coreQuestion: string;
@@ -25,12 +35,22 @@ const SUBJECT_FILTER_TABS: readonly {
   readonly slug: SubjectCategorySlug | 'all';
   readonly label: string;
 }[] = [
-  {slug: 'all', label: 'All Subjects'},
-  {slug: 'physics', label: 'Physics'},
-  {slug: 'mathematics', label: 'Mathematics'},
-  {slug: 'chemistry', label: 'Chemistry'},
-  {slug: 'biology', label: 'Biology & Life Science'},
-  {slug: 'technology', label: 'Technology & Computing'},
+  {slug: 'all', label: 'All Disciplines'},
+  ...getLaunchDisciplines().map((discipline) => ({
+    slug: discipline.slug,
+    label: discipline.name,
+  })),
+];
+
+const AGE_GROUP_FILTER_TABS: readonly {
+  readonly id: AgeGroupId | 'all';
+  readonly label: string;
+}[] = [
+  {id: 'all', label: 'All Ages (8–16)'},
+  ...getLaunchAgeGroups().map((group) => ({
+    id: group.id,
+    label: `${group.label} (${group.shortRange})`,
+  })),
 ];
 
 export function ExploreFeaturedTopicsFilter({
@@ -41,28 +61,66 @@ export function ExploreFeaturedTopicsFilter({
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<
     SubjectCategorySlug | 'all'
   >('all');
+  const [selectedAgeGroupFilter, setSelectedAgeGroupFilter] = useState<
+    AgeGroupId | 'all'
+  >('all');
 
   const filteredTopics = useMemo(
     () =>
-      selectedSubjectFilter === 'all'
-        ? topics
-        : topics.filter((topic) => topic.subjectSlug === selectedSubjectFilter),
-    [selectedSubjectFilter, topics]
+      topics.filter((topic) => {
+        const matchesSubject =
+          selectedSubjectFilter === 'all' ||
+          topic.subjectSlug === selectedSubjectFilter;
+        const matchesAge = isAgeGroupMatch(
+          topic.ageGroups,
+          selectedAgeGroupFilter
+        );
+        return matchesSubject && matchesAge;
+      }),
+    [selectedSubjectFilter, selectedAgeGroupFilter, topics]
   );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#E6EBF2] pb-8">
-        <SectionHeading
-          index="03"
-          kicker="Featured Topics"
-          title="Big Questions That Build Real Understanding."
-          description="Start with a single question that challenges everyday assumptions and reveals how foundational ideas actually work."
-        />
+      <div className="space-y-6 border-b border-[#E6EBF2] pb-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <SectionHeading
+            index="03"
+            kicker="Featured Topics"
+            title="Big Questions That Build Real Understanding."
+            description="Start with a single question that challenges everyday assumptions and reveals how foundational ideas actually work—filtered by STEM discipline or age group."
+          />
+
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label="Filter featured topics by age group"
+          >
+            {AGE_GROUP_FILTER_TABS.map((tab) => {
+              const isActive = selectedAgeGroupFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setSelectedAgeGroupFilter(tab.id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A6A0] ${
+                    isActive
+                      ? 'bg-[#16A6A0] text-white shadow-2xs'
+                      : 'border border-[#E6EBF2] bg-white text-[#64748B] hover:border-[#16A6A0]/50 hover:text-[#17243B]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div
           className="flex flex-wrap gap-2"
           role="group"
-          aria-label="Filter featured topics by subject"
+          aria-label="Filter featured topics by STEM discipline"
         >
           {SUBJECT_FILTER_TABS.map((tab) => {
             const isActive = selectedSubjectFilter === tab.slug;
@@ -120,7 +178,10 @@ export function ExploreFeaturedTopicsFilter({
               <MetadataRow
                 items={[
                   {label: topic.topicCategory, tone: 'secondary'},
-                  {label: 'Concept Guide', tone: 'neutral'},
+                  {
+                    label: formatAgeGroupsLabel(topic.ageGroups),
+                    tone: 'neutral',
+                  },
                 ]}
               />
               <span className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-[#315BE8]">
@@ -139,14 +200,17 @@ export function ExploreFeaturedTopicsFilter({
             No featured topics found for this filter
           </h3>
           <p className="mx-auto mt-1 max-w-md text-sm text-[#64748B]">
-            Reset the subject filter to browse all featured conceptual inquiries across every discipline.
+            Reset the discipline or age-group filter to browse all featured conceptual inquiries across every STEM field.
           </p>
           <div className="mt-5">
             <Button
               variant="secondary"
               size="sm"
               leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-              onClick={() => setSelectedSubjectFilter('all')}
+              onClick={() => {
+                setSelectedSubjectFilter('all');
+                setSelectedAgeGroupFilter('all');
+              }}
             >
               Show All Featured Topics
             </Button>

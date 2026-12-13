@@ -34,8 +34,11 @@ import {
   Marquee,
   CountUpMetric,
 } from '@/components/motion';
+import {getLaunchDisciplines} from '@/lib/learning-taxonomy';
 
-const SUBJECTS_LIST = Object.values(SUBJECTS_DATA);
+const SUBJECTS_LIST = getLaunchDisciplines().map(
+  (discipline) => SUBJECTS_DATA[discipline.slug]
+);
 
 const CURIOSITY_LAUNCHPAD_QUESTIONS = [
   {
@@ -380,7 +383,7 @@ export default function HomePage() {
                 <CountUpMetric
                   target={6}
                   label="Core Interconnected STEM Disciplines"
-                  sublabel="Mathematics, Physics, Chemistry, Biology, Technology & Computing, and Engineering."
+                  sublabel="Physics, Mathematics, Chemistry, Biology & Life Science, Technology & Computing, and Engineering & Innovation."
                 />
               </div>
               <div className="pt-6 md:pt-0 md:pl-8">
@@ -500,11 +503,10 @@ export default function HomePage() {
                   </h2>
 
                   <p className="text-[15px] sm:text-base text-[#17243B]/90 font-medium leading-relaxed">
-                    Across Bangladesh, millions of curious school, college, and
-                    university students work hard to master demanding academic
-                    subjects—yet access to laboratory equipment, clear
-                    conceptual explanations, and practical application guides
-                    often remains uneven.
+                    Across Bangladesh, millions of curious school students aged
+                    8–16 work hard to master demanding STEM subjects—yet access
+                    to laboratory equipment, clear conceptual explanations, and
+                    practical application guides often remains uneven.
                   </p>
 
                   <p className="text-sm sm:text-[15px] text-[#64748B] leading-relaxed">

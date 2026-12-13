@@ -30,12 +30,20 @@ import {
   RESOURCE_CATEGORIES,
   ResourceCategoryName,
 } from '@/lib/resources-data';
+import {
+  LAUNCH_AGE_GROUPS,
+  isAgeGroupMatch,
+  type AgeGroupId,
+} from '@/lib/learning-taxonomy';
 
 export default function ResourcesPage() {
   const router = useRouter();
   const [selectedCategory, setSelectedCategory] = useState<
     ResourceCategoryName | 'All'
   >('All');
+  const [selectedAgeGroup, setSelectedAgeGroup] = useState<AgeGroupId | 'all'>(
+    'all'
+  );
   const [searchQuery, setSearchQuery] = useState('');
 
   const spotlightArticle = RESOURCE_ARTICLES[0];
@@ -45,15 +53,16 @@ export default function ResourcesPage() {
     return RESOURCE_ARTICLES.filter((article) => {
       const matchesCategory =
         selectedCategory === 'All' || article.category === selectedCategory;
+      const matchesAge = isAgeGroupMatch(article.ageGroups, selectedAgeGroup);
       const matchesSearch =
         !query ||
         article.title.toLowerCase().includes(query) ||
         article.subtitle.toLowerCase().includes(query) ||
         article.category.toLowerCase().includes(query) ||
         article.subjectLabel.toLowerCase().includes(query);
-      return matchesCategory && matchesSearch;
+      return matchesCategory && matchesAge && matchesSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory, selectedAgeGroup, searchQuery]);
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#17243B]">
@@ -211,11 +220,14 @@ export default function ResourcesPage() {
                 description="Select any category below to filter articles, or browse all seven domains of inquiry."
               />
 
-              {(selectedCategory !== 'All' || searchQuery.trim() !== '') && (
+              {(selectedCategory !== 'All' ||
+                selectedAgeGroup !== 'all' ||
+                searchQuery.trim() !== '') && (
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedCategory('All');
+                    setSelectedAgeGroup('all');
                     setSearchQuery('');
                   }}
                   className="text-xs font-semibold text-[#315BE8] hover:underline self-start md:self-end cursor-pointer"
@@ -225,7 +237,7 @@ export default function ResourcesPage() {
               )}
             </div>
 
-            {/* Category Selector Tabs */}
+            {/* Category & Age-Group Selector Tabs */}
             <div className="space-y-3">
               <div
                 role="group"
@@ -262,6 +274,42 @@ export default function ResourcesPage() {
                       }`}
                     >
                       {cat.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                role="group"
+                aria-label="Filter articles by age group"
+                className="flex flex-wrap items-center gap-2"
+              >
+                <span className="text-xs font-semibold text-[#17243B] mr-1">
+                  Age Group (8–16):
+                </span>
+                {(
+                  [
+                    {id: 'all', label: 'All Ages (8–16)'},
+                    ...LAUNCH_AGE_GROUPS.map((group) => ({
+                      id: group.id,
+                      label: `${group.label} (${group.shortRange})`,
+                    })),
+                  ] as const
+                ).map((group) => {
+                  const isSelected = selectedAgeGroup === group.id;
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedAgeGroup(group.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A6A0] ${
+                        isSelected
+                          ? 'bg-[#16A6A0] text-white border-[#16A6A0]'
+                          : 'bg-white text-[#64748B] border-[#E6EBF2] hover:border-[#16A6A0]/60 hover:text-[#17243B]'
+                      }`}
+                    >
+                      {group.label}
                     </button>
                   );
                 })}
@@ -318,6 +366,7 @@ export default function ResourcesPage() {
                   size="sm"
                   onClick={() => {
                     setSelectedCategory('All');
+                    setSelectedAgeGroup('all');
                     setSearchQuery('');
                   }}
                 >

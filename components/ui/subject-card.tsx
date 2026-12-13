@@ -8,6 +8,7 @@ import {ImageContainer} from './image-container';
 import {MetadataRow} from './badge-label';
 import {useTilt3D} from '@/hooks/use-tilt-3d';
 import {useMagneticHover} from '@/hooks/use-magnetic-hover';
+import {LAUNCH_AUDIENCE_SCOPE_LABEL} from '@/lib/learning-taxonomy';
 
 export interface SubjectCardProps {
   title: string;
@@ -214,7 +215,7 @@ function SubjectMiniProbe({subjectKey}: {subjectKey: string}) {
 export function SubjectCard({
   title,
   disciplineCode,
-  levelScope = 'School · College · University',
+  levelScope = LAUNCH_AUDIENCE_SCOPE_LABEL,
   description,
   coreFocus,
   exemplarTopics,

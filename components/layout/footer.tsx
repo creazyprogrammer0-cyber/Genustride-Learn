@@ -14,9 +14,24 @@ export interface FooterProps {
 
 type InfoModalType = 'privacy' | 'terms' | null;
 
+const COPYRIGHT_BASE_YEAR = 2026;
+
 export function Footer({onSelectSection}: FooterProps) {
   const router = useRouter();
   const [activeInfoModal, setActiveInfoModal] = useState<InfoModalType>(null);
+  const [copyrightYear, setCopyrightYear] =
+    useState<number>(COPYRIGHT_BASE_YEAR);
+
+  // Keep SSR and initial client hydration deterministic, then sync to the
+  // browser's current year post-hydration if the calendar year advances.
+  useEffect(() => {
+    const currentYear = new Date().getFullYear();
+    if (currentYear === COPYRIGHT_BASE_YEAR) return;
+    const rafId = window.requestAnimationFrame(() => {
+      setCopyrightYear(currentYear);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
 
   useEffect(() => {
     if (!activeInfoModal) return;
@@ -260,8 +275,8 @@ export function Footer({onSelectSection}: FooterProps) {
           {/* Bottom Bar */}
           <div className="mt-12 pt-6 border-t border-[#E6EBF2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#64748B]">
             <p>
-              © {new Date().getFullYear()} Genustride Learn. Concept-driven
-              practical education.
+              © {copyrightYear} Genustride Learn. Concept-driven practical
+              education.
             </p>
             <div className="flex flex-wrap items-center gap-4">
               <Link

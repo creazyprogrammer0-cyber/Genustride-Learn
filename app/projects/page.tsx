@@ -37,6 +37,12 @@ import {
   ProjectDifficulty,
 } from '@/lib/projects-data';
 import {VERIFIED_PHOTOGRAPHY_INVENTORY} from '@/lib/photography-inventory';
+import {
+  LAUNCH_AGE_GROUPS,
+  formatAgeGroupsLabel,
+  isAgeGroupMatch,
+  type AgeGroupId,
+} from '@/lib/learning-taxonomy';
 
 const FEATURED_PROJECTS = PROJECTS_DATA.filter((p) => p.isFeatured);
 const ENGINEERING_PROJECTS = PROJECTS_DATA.filter(
@@ -70,6 +76,9 @@ export default function ProjectsPage() {
   const [selectedDifficultyFilter, setSelectedDifficultyFilter] = useState<
     ProjectDifficulty | 'all'
   >('all');
+  const [selectedAgeGroupFilter, setSelectedAgeGroupFilter] = useState<
+    AgeGroupId | 'all'
+  >('all');
   const [projectSearchQuery, setProjectSearchQuery] = useState('');
 
   const filteredCategoryProjects = useMemo(() => {
@@ -81,15 +90,26 @@ export default function ProjectsPage() {
       const matchesDifficulty =
         selectedDifficultyFilter === 'all' ||
         project.difficulty === selectedDifficultyFilter;
+      const matchesAgeGroup = isAgeGroupMatch(
+        project.ageGroups,
+        selectedAgeGroupFilter
+      );
       const matchesSearch =
         !query ||
         project.title.toLowerCase().includes(query) ||
         project.subtitle.toLowerCase().includes(query) ||
         project.subjectLabel.toLowerCase().includes(query) ||
         project.coreMechanismFormula.toLowerCase().includes(query);
-      return matchesCategory && matchesDifficulty && matchesSearch;
+      return (
+        matchesCategory && matchesDifficulty && matchesAgeGroup && matchesSearch
+      );
     });
-  }, [selectedCategoryFilter, selectedDifficultyFilter, projectSearchQuery]);
+  }, [
+    selectedCategoryFilter,
+    selectedDifficultyFilter,
+    selectedAgeGroupFilter,
+    projectSearchQuery,
+  ]);
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -341,7 +361,7 @@ export default function ProjectsPage() {
                 href="/learn/engineering"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#315BE8] hover:text-[#2548C9] shrink-0"
               >
-                <span>Explore Engineering Subject Hub</span>
+                <span>Explore Engineering &amp; Innovation Hub</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
@@ -395,7 +415,7 @@ export default function ProjectsPage() {
                   Chemistry Hub →
                 </Link>
                 <Link href="/learn/biology" className="hover:underline">
-                  Biology Hub →
+                  Biology &amp; Life Science Hub →
                 </Link>
               </div>
             </div>
@@ -440,7 +460,7 @@ export default function ProjectsPage() {
                 href="/learn/technology"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#315BE8] hover:text-[#2548C9] shrink-0"
               >
-                <span>Explore Technology Subject Hub</span>
+                <span>Explore Technology &amp; Computing Hub</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
@@ -780,6 +800,35 @@ export default function ProjectsPage() {
                 </div>
               </div>
 
+              <div className="pt-3 border-t border-[#E6EBF2] flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-[#17243B] mr-1">
+                  Age Group (8–16):
+                </span>
+                {(
+                  [
+                    {id: 'all', label: 'All Ages (8–16)'},
+                    ...LAUNCH_AGE_GROUPS.map((group) => ({
+                      id: group.id,
+                      label: `${group.label} (${group.shortRange})`,
+                    })),
+                  ] as const
+                ).map((group) => (
+                  <button
+                    key={group.id}
+                    type="button"
+                    aria-pressed={selectedAgeGroupFilter === group.id}
+                    onClick={() => setSelectedAgeGroupFilter(group.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
+                      selectedAgeGroupFilter === group.id
+                        ? 'bg-[#17243B] text-white'
+                        : 'bg-[#F6F9FF] text-[#64748B] hover:text-[#17243B]'
+                    }`}
+                  >
+                    {group.label}
+                  </button>
+                ))}
+              </div>
+
               <div className="pt-3 border-t border-[#E6EBF2] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="relative w-full sm:max-w-md">
                   <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -813,12 +862,14 @@ export default function ProjectsPage() {
                   </span>
                   {(selectedCategoryFilter !== 'all' ||
                     selectedDifficultyFilter !== 'all' ||
+                    selectedAgeGroupFilter !== 'all' ||
                     projectSearchQuery.trim() !== '') && (
                     <button
                       type="button"
                       onClick={() => {
                         setSelectedCategoryFilter('all');
                         setSelectedDifficultyFilter('all');
+                        setSelectedAgeGroupFilter('all');
                         setProjectSearchQuery('');
                       }}
                       className="text-xs font-semibold text-[#315BE8] hover:underline cursor-pointer"
@@ -844,6 +895,10 @@ export default function ProjectsPage() {
                         items={[
                           {label: project.categoryLabel, tone: 'primary'},
                           {label: project.difficulty, tone: 'secondary'},
+                          {
+                            label: formatAgeGroupsLabel(project.ageGroups),
+                            tone: 'neutral',
+                          },
                           {
                             label: project.estimatedTime,
                             tone: 'neutral',
@@ -876,8 +931,8 @@ export default function ProjectsPage() {
                   No projects matched your current filter.
                 </p>
                 <p className="text-xs text-[#64748B]">
-                  Try clearing your search query or resetting category and
-                  difficulty filters.
+                  Try clearing your search query or resetting category,
+                  difficulty, and age-group filters.
                 </p>
                 <Button
                   variant="outline"
@@ -885,6 +940,7 @@ export default function ProjectsPage() {
                   onClick={() => {
                     setSelectedCategoryFilter('all');
                     setSelectedDifficultyFilter('all');
+                    setSelectedAgeGroupFilter('all');
                     setProjectSearchQuery('');
                   }}
                 >

@@ -76,9 +76,13 @@ export function Navbar({
   const pathname = usePathname() || '/';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Detect active subject slug when visiting /learn/[subject]
+  // Detect active subject slug when visiting /learn/[subject] or legacy /subjects/[slug]
   const activeSubjectMatch = SUBJECT_CATEGORIES.find(
-    (s) => pathname === s.route || pathname.startsWith(`${s.route}/`)
+    (s) =>
+      pathname === s.route ||
+      pathname.startsWith(`${s.route}/`) ||
+      pathname === s.legacyRoute ||
+      pathname.startsWith(`${s.legacyRoute}/`)
   );
   const activeSubjectSlug = activeSubjectMatch?.slug;
 

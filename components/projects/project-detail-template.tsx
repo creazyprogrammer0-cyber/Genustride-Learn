@@ -32,6 +32,11 @@ import {
   CTASection,
 } from '@/components/design-system';
 import type {ProjectDetailData} from '@/lib/projects-data';
+import {
+  formatAgeGroupsLabel,
+  getDisciplineCanonicalName,
+} from '@/lib/learning-taxonomy';
+import {getScaffoldsForProjectSlug} from '@/lib/curriculum-scaffolding';
 
 export interface RelatedProjectSummary {
   slug: string;
@@ -353,6 +358,7 @@ export function ProjectDetailTemplate({
 
   const completedStepsCount =
     Object.values(completedSteps).filter(Boolean).length;
+  const connectedTopics = getScaffoldsForProjectSlug(project.slug);
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#17243B]">
@@ -422,10 +428,13 @@ export function ProjectDetailTemplate({
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                   <div className="p-3.5 rounded-xl bg-[#F6F9FF] border border-[#E6EBF2]">
                     <div className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
-                      Difficulty Level
+                      Difficulty &amp; Level
                     </div>
                     <div className="text-base font-bold text-[#17243B] mt-1">
                       {project.difficulty}
+                    </div>
+                    <div className="text-[11px] text-[#64748B] mt-0.5">
+                      {formatAgeGroupsLabel(project.ageGroups)}
                     </div>
                   </div>
 
@@ -545,22 +554,47 @@ export function ProjectDetailTemplate({
                   </p>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#F6F9FF] border border-[#E6EBF2] flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-semibold text-[#64748B]">
-                      Primary Academic Subject
+                <div className="space-y-3">
+                  <div className="p-4 rounded-xl bg-[#F6F9FF] border border-[#E6EBF2] flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-semibold text-[#64748B]">
+                        Primary Academic Subject
+                      </div>
+                      <div className="text-sm font-bold text-[#17243B]">
+                        {project.subjectLabel}
+                      </div>
                     </div>
-                    <div className="text-sm font-bold text-[#17243B]">
-                      {project.subjectLabel}
-                    </div>
+                    <Link
+                      href={`/learn/${project.subjectSlug}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#315BE8] hover:text-[#2548C9]"
+                    >
+                      <span>Explore Subject</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
                   </div>
-                  <Link
-                    href={`/learn/${project.subjectSlug}`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#315BE8] hover:text-[#2548C9]"
-                  >
-                    <span>Explore Subject</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+
+                  {connectedTopics.length > 0 && (
+                    <div className="p-4 rounded-xl bg-[#F6F9FF] border border-[#E6EBF2] space-y-2">
+                      <div className="text-xs font-semibold text-[#64748B]">
+                        Connected Curriculum Topics (3-Level Guides)
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {connectedTopics.map((topic) => (
+                          <Link
+                            key={`${topic.disciplineSlug}:${topic.topicId}`}
+                            href={`/learn/${topic.disciplineSlug}#topic-categories`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#E6EBF2] hover:border-[#315BE8]/50 text-xs font-semibold text-[#17243B] hover:text-[#315BE8] transition-colors"
+                          >
+                            <span>
+                              {getDisciplineCanonicalName(topic.disciplineSlug)}
+                              : {topic.title}
+                            </span>
+                            <ArrowRight className="w-3 h-3 shrink-0" />
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
