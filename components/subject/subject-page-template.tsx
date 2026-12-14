@@ -32,6 +32,7 @@ import {
 } from '@/lib/curriculum-scaffolding';
 import {getProjectBySlug} from '@/lib/projects-data';
 import {getResourceArticleBySlug} from '@/lib/resources-data';
+import {ForceRampLab} from '@/components/simulations/force-ramp-lab';
 
 export interface SubjectPageTemplateProps {
   subject: SubjectPageContent;
@@ -996,6 +997,28 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
             )}
           </div>
         </section>
+
+        {/* =====================================================================
+            4B. INTERACTIVE PHYSICS LAB — FORCE & RAMP FRICTION (Physics Only)
+           ===================================================================== */}
+        {subject.slug === 'physics' && (
+          <section
+            id="force-ramp-lab"
+            className="py-16 sm:py-24 bg-[#FAF9F6] border-b border-[#E6EBF2]"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+              <SectionHeading
+                index="LAB"
+                kicker="Interactive Physics Simulation"
+                kickerTone="primary"
+                title="Test Gravity, Friction & Inclined Planes Live"
+                description="Predict what will happen, manipulate ramp angle, mass, surface friction, starting position, and gravity, and inspect real-time force vectors across Explorer, Discoverer, and Innovator levels."
+              />
+
+              <ForceRampLab initialTier={activeTier} />
+            </div>
+          </section>
+        )}
 
         {/* =====================================================================
             5. REAL-WORLD APPLICATIONS
