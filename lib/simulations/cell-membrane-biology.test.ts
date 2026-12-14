@@ -5,11 +5,13 @@ import {
   MAX_CELL_VOLUME,
   MEMBRANE_PERMEABILITY_PRESETS,
   MIN_CELL_VOLUME,
+  MOSM_PER_PCT,
   TOTAL_SYSTEM_VOLUME,
   computeCellMembraneSnapshot,
   createInitialCellMembraneState,
   sanitizeCellMembraneParams,
   stepCellMembraneState,
+  syncParticlesToCompartmentState,
   type CellMembraneParams,
 } from './cell-membrane-biology';
 import {
@@ -278,4 +280,224 @@ test('8. Deterministic initial render, NaN sanitization, presets, and 3 age-tier
     const expl = generateCellMembraneExplanation(tier, guide.defaultParams, sn, st);
     assert.ok(expl.headline.length > 5 && expl.body.length > 20);
   }
+});
+
+test('9. Concentration, free-water %, osmolarity scale & volume-recalculated C = n / V consistency', () => {
+  const params: CellMembraneParams = {
+    ...WATER_ONLY_BASE,
+    initialInsideSolutePct: 3.0,
+    initialOutsideSolutePct: 8.0,
+  };
+  let state = createInitialCellMembraneState(params);
+  const initialInsideMass = state.insideSoluteAmount;
+  const initialOutsideMass = state.outsideSoluteAmount;
+
+  for (let i = 0; i < 12; i++) {
+    const snap = computeCellMembraneSnapshot(params, state);
+    // Exact aqueous solution conservation: solute% + freeWater% === 100%
+    assert.ok(Math.abs(snap.insideSolutePct + snap.insideFreeWaterPct - 100) < 1e-9);
+    assert.ok(Math.abs(snap.outsideSolutePct + snap.outsideFreeWaterPct - 100) < 1e-9);
+    // Exact osmolarity conversion consistency (1% = MOSM_PER_PCT mOsm/L)
+    assert.ok(Math.abs(snap.insideOsmolarityMOsm - snap.insideSolutePct * MOSM_PER_PCT) < 1e-9);
+    assert.ok(Math.abs(snap.outsideOsmolarityMOsm - snap.outsideSolutePct * MOSM_PER_PCT) < 1e-9);
+    // Exact compartment volume conservation & concentration recalculation C = n / V
+    assert.ok(Math.abs(state.cellVolumeRatio + snap.outsideVolumeRatio - TOTAL_SYSTEM_VOLUME) < 1e-9);
+    assert.ok(Math.abs(snap.insideSolutePct - state.insideSoluteAmount / state.cellVolumeRatio) < 1e-9);
+    assert.ok(Math.abs(snap.outsideSolutePct - state.outsideSoluteAmount / snap.outsideVolumeRatio) < 1e-9);
+    // Strict conservation of impermeable solute amounts as volume shrinks
+    assert.ok(Math.abs(state.insideSoluteAmount - initialInsideMass) < 1e-9);
+    assert.ok(Math.abs(state.outsideSoluteAmount - initialOutsideMass) < 1e-9);
+
+    state = stepCellMembraneState(params, state, 1.0);
+  }
+});
+
+test('10. Reflection coefficient sigma = 1 - P_s monotonically reduces effective osmotic pull to zero at P_s = 1', () => {
+  const base: CellMembraneParams = {
+    ...WATER_ONLY_BASE,
+    initialInsideSolutePct: 2.0,
+    initialOutsideSolutePct: 8.0,
+  };
+  const s0 = computeCellMembraneSnapshot(
+    {...base, largeSolutePermeability: 0.0},
+    createInitialCellMembraneState({...base, largeSolutePermeability: 0.0})
+  );
+  const sMid = computeCellMembraneSnapshot(
+    {...base, largeSolutePermeability: 0.5},
+    createInitialCellMembraneState({...base, largeSolutePermeability: 0.5})
+  );
+  const sFull = computeCellMembraneSnapshot(
+    {...base, largeSolutePermeability: 1.0},
+    createInitialCellMembraneState({...base, largeSolutePermeability: 1.0})
+  );
+
+  assert.equal(s0.reflectionSigma, 1.0);
+  assert.equal(sMid.reflectionSigma, 0.5);
+  assert.equal(sFull.reflectionSigma, 0.0);
+
+  assert.ok(Math.abs(s0.effectiveOsmoticGradientPct) > Math.abs(sMid.effectiveOsmoticGradientPct));
+  assert.equal(sFull.effectiveOsmoticGradientPct, 0);
+  assert.equal(sFull.netWaterFluxPerSec, 0, 'At sigma = 0, effective osmotic water flux must be 0');
+  assert.ok(
+    sFull.netLargeSoluteFluxPerSec > 0,
+    'Water and solute transport remain independent: solutes still diffuse inward down gradient at P_s = 1'
+  );
+});
+
+test('11. Educational volume bounds (58% / 142%) never falsely claim isotonic or dynamic equilibrium', () => {
+  // Extreme hypotonic -> hits MAX_CELL_VOLUME while still hypotonic
+  const hypoParams: CellMembraneParams = {
+    ...WATER_ONLY_BASE,
+    initialInsideSolutePct: 6.0,
+    initialOutsideSolutePct: 0.5,
+  };
+  let hypoState = createInitialCellMembraneState(hypoParams);
+  for (let i = 0; i < 20; i++) hypoState = stepCellMembraneState(hypoParams, hypoState, 1.0);
+  const hypoSnap = computeCellMembraneSnapshot(hypoParams, hypoState);
+
+  assert.equal(hypoState.cellVolumeRatio, MAX_CELL_VOLUME);
+  assert.equal(hypoSnap.volumeLimitReached, 'max');
+  assert.equal(hypoSnap.tonicity, 'hypotonic');
+  assert.equal(hypoSnap.isAtOsmoticEquilibrium, false);
+  assert.equal(hypoSnap.isAtDynamicEquilibrium, false);
+  for (const tier of ['explorer', 'discoverer', 'innovator'] as const) {
+    const expl = generateCellMembraneExplanation(tier, hypoParams, hypoSnap, hypoState);
+    assert.ok(expl.headline.includes('142%'), `Expected 142% model limit headline for ${tier}`);
+  }
+
+  // Extreme hypertonic -> hits MIN_CELL_VOLUME while still hypertonic
+  const hyperParams: CellMembraneParams = {
+    ...WATER_ONLY_BASE,
+    initialInsideSolutePct: 2.0,
+    initialOutsideSolutePct: 9.0,
+  };
+  let hyperState = createInitialCellMembraneState(hyperParams);
+  for (let i = 0; i < 20; i++) hyperState = stepCellMembraneState(hyperParams, hyperState, 1.0);
+  const hyperSnap = computeCellMembraneSnapshot(hyperParams, hyperState);
+
+  assert.equal(hyperState.cellVolumeRatio, MIN_CELL_VOLUME);
+  assert.equal(hyperSnap.volumeLimitReached, 'min');
+  assert.equal(hyperSnap.tonicity, 'hypertonic');
+  assert.equal(hyperSnap.isAtOsmoticEquilibrium, false);
+  assert.equal(hyperSnap.isAtDynamicEquilibrium, false);
+  for (const tier of ['explorer', 'discoverer', 'innovator'] as const) {
+    const expl = generateCellMembraneExplanation(tier, hyperParams, hyperSnap, hyperState);
+    assert.ok(expl.headline.includes('58%'), `Expected 58% model limit headline for ${tier}`);
+  }
+});
+
+test('12. Particle visualization fidelity: selective barrier, equilibrium stability, osmotic drift & mid-run sync', () => {
+  // A. Impermeable large solutes NEVER cross the membrane over 30s
+  const selectiveParams: CellMembraneParams = {
+    ...WATER_ONLY_BASE,
+    initialInsideSolutePct: 4.0,
+    initialOutsideSolutePct: 0.5,
+  };
+  let selState = createInitialCellMembraneState(selectiveParams);
+  const initLargeSides = new Map(
+    selState.particles
+      .filter((p) => p.kind === 'large-solute')
+      .map((p) => [p.id, p.side])
+  );
+  const initWaterInHypo = selState.particles.filter(
+    (p) => p.kind === 'water' && p.side === 'inside'
+  ).length;
+
+  for (let i = 0; i < 30; i++) {
+    selState = stepCellMembraneState(selectiveParams, selState, 1.0);
+  }
+  for (const p of selState.particles.filter((x) => x.kind === 'large-solute')) {
+    assert.equal(
+      p.side,
+      initLargeSides.get(p.id),
+      'Impermeable large solute particle must never cross membrane'
+    );
+  }
+  const endWaterInHypo = selState.particles.filter(
+    (p) => p.kind === 'water' && p.side === 'inside'
+  ).length;
+  assert.ok(
+    endWaterInHypo >= initWaterInHypo + 2,
+    `Hypotonic swelling should visibly draw water particles inside (started ${initWaterInHypo}, ended ${endWaterInHypo})`
+  );
+
+  // B. Isotonic equilibrium holds steady inside water population while particles cross in BOTH directions
+  const isoParams: CellMembraneParams = {
+    ...WATER_ONLY_BASE,
+    initialInsideSolutePct: 3.0,
+    initialOutsideSolutePct: 3.0,
+  };
+  let isoState = createInitialCellMembraneState(isoParams);
+  const initIsoWaterIn = isoState.particles.filter(
+    (p) => p.kind === 'water' && p.side === 'inside'
+  ).length;
+  let crossingsIn = 0;
+  let crossingsOut = 0;
+  for (let i = 0; i < 25; i++) {
+    const prevSides = new Map(
+      isoState.particles.filter((p) => p.kind === 'water').map((p) => [p.id, p.side])
+    );
+    isoState = stepCellMembraneState(isoParams, isoState, 1.0);
+    for (const p of isoState.particles.filter((x) => x.kind === 'water')) {
+      const prev = prevSides.get(p.id);
+      if (prev === 'outside' && p.side === 'inside') crossingsIn += 1;
+      if (prev === 'inside' && p.side === 'outside') crossingsOut += 1;
+    }
+  }
+  const endIsoWaterIn = isoState.particles.filter(
+    (p) => p.kind === 'water' && p.side === 'inside'
+  ).length;
+  assert.ok(crossingsIn > 0 && crossingsOut > 0, 'Water molecules must actively cross in BOTH directions at isotonic equilibrium');
+  assert.ok(
+    Math.abs(endIsoWaterIn - initIsoWaterIn) <= 4,
+    `Isotonic cell must not visually drain out water particles (started ${initIsoWaterIn}, ended ${endIsoWaterIn})`
+  );
+
+  // C. Porous membrane allows permeable large solutes and small O2 to visibly cross inward down their gradients
+  const porousParams: CellMembraneParams = {
+    ...WATER_ONLY_BASE,
+    initialInsideSolutePct: 2.0,
+    initialOutsideSolutePct: 8.0,
+    permeabilityId: 'freely-permeable',
+    smallSolutePermeability: 0.85,
+    largeSolutePermeability: 0.7,
+  };
+  let porState = createInitialCellMembraneState(porousParams);
+  const initPorLargeIn = porState.particles.filter(
+    (p) => p.kind === 'large-solute' && p.side === 'inside'
+  ).length;
+  const initPorSmallIn = porState.particles.filter(
+    (p) => p.kind === 'small-diffusing' && p.side === 'inside'
+  ).length;
+  for (let i = 0; i < 30; i++) {
+    porState = stepCellMembraneState(porousParams, porState, 1.0);
+  }
+  const endPorLargeIn = porState.particles.filter(
+    (p) => p.kind === 'large-solute' && p.side === 'inside'
+  ).length;
+  const endPorSmallIn = porState.particles.filter(
+    (p) => p.kind === 'small-diffusing' && p.side === 'inside'
+  ).length;
+  assert.ok(
+    endPorLargeIn > initPorLargeIn,
+    `Permeable large solutes should visibly enter cell down gradient (started ${initPorLargeIn}, ended ${endPorLargeIn})`
+  );
+  assert.ok(
+    endPorSmallIn > initPorSmallIn,
+    `Small diffusing O2 particles should visibly enter cell down gradient (started ${initPorSmallIn}, ended ${endPorSmallIn})`
+  );
+
+  // D. Mid-simulation solute update syncs visual large-solute particles immediately
+  const outsideVol = TOTAL_SYSTEM_VOLUME - selState.cellVolumeRatio;
+  const shocked = syncParticlesToCompartmentState(
+    {...selectiveParams, initialOutsideSolutePct: 8.5},
+    {...selState, outsideSoluteAmount: 8.5 * outsideVol}
+  );
+  const shockedOutLarge = shocked.particles.filter(
+    (p) => p.kind === 'large-solute' && p.side === 'outside'
+  ).length;
+  assert.ok(
+    shockedOutLarge >= 20,
+    `Mid-run hypertonic slider update must immediately populate outside solute particles (got ${shockedOutLarge})`
+  );
 });

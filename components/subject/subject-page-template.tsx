@@ -34,6 +34,7 @@ import {getProjectBySlug} from '@/lib/projects-data';
 import {getResourceArticleBySlug} from '@/lib/resources-data';
 import {ForceRampLab} from '@/components/simulations/force-ramp-lab';
 import {CellMembraneLab} from '@/components/simulations/cell-membrane-lab';
+import {StatesOfMatterLab} from '@/components/simulations/states-of-matter-lab';
 
 export interface SubjectPageTemplateProps {
   subject: SubjectPageContent;
@@ -1039,6 +1040,28 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
               />
 
               <CellMembraneLab initialTier={activeTier} />
+            </div>
+          </section>
+        )}
+
+        {/* =====================================================================
+            4D. INTERACTIVE CHEMISTRY LAB — STATES OF MATTER & MOLECULAR MOTION (Chemistry Only)
+           ===================================================================== */}
+        {subject.slug === 'chemistry' && (
+          <section
+            id="states-of-matter-lab"
+            className="py-16 sm:py-24 bg-[#FAF9F6] border-b border-[#E6EBF2]"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+              <SectionHeading
+                index="LAB"
+                kicker="Interactive Chemistry Simulation"
+                kickerTone="secondary"
+                title="Explore States of Matter & Molecular Motion Live"
+                description="Predict how particles respond to heat, switch between solid, liquid, and gas, observe surface evaporation vs. bulk boiling, and inspect constant-temperature phase plateaus across Explorer, Discoverer, and Innovator levels."
+              />
+
+              <StatesOfMatterLab initialTier={activeTier} />
             </div>
           </section>
         )}

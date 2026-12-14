@@ -1268,6 +1268,23 @@ export const CURRICULUM_TOPIC_SCAFFOLDS: readonly CurriculumTopicScaffold[] = [
     ],
     interactiveActivitySlots: [
       {
+        id: 'slot-chem-states-of-matter',
+        title: 'States of Matter & Molecular Motion Lab',
+        activityType: 'chemistry-demonstration',
+        targetAgeGroups: ['explorer', 'discoverer', 'innovator'],
+        status: 'available',
+        existingHref: '/learn/chemistry#states-of-matter-lab',
+        summary:
+          'Interactive 2D molecular thermal chamber exploring solid, liquid, and gas particle behavior, heating/cooling curves, latent-heat plateaus, surface evaporation vs. bulk boiling, and low-pressure sublimation.',
+        interactiveVariables: [
+          'Initial State (Solid / Liquid / Gas)',
+          'Thermal Plate (Heat / Hold / Cool)',
+          'Temperature (−40 °C to 140 °C)',
+          'Heating / Cooling Rate',
+          'External Pressure Regime (1.0 atm vs. 0.004 atm)',
+        ],
+      },
+      {
         id: 'slot-chem-ice-float-lab',
         title: 'IceFloatLab — Molecular Lattice & Buoyancy Visualizer',
         activityType: 'interactive-visualization',

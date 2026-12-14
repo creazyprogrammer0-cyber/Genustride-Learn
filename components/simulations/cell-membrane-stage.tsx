@@ -122,6 +122,26 @@ export function CellMembraneStage({
         bg: '#EAF8F7',
       };
     }
+    if (snapshot.volumeLimitReached === 'max') {
+      return {
+        text:
+          tier === 'explorer'
+            ? 'MAX SIZE (142% LIMIT) · STILL FRESH OUTSIDE'
+            : 'HYPOTONIC · MODEL MAX LIMIT (142%)',
+        color: '#1D4ED8',
+        bg: '#EEF3FF',
+      };
+    }
+    if (snapshot.volumeLimitReached === 'min') {
+      return {
+        text:
+          tier === 'explorer'
+            ? 'MIN SIZE (58% LIMIT) · STILL CROWDED OUTSIDE'
+            : 'HYPERTONIC · MODEL MIN LIMIT (58%)',
+        color: '#B45309',
+        bg: '#FEF6EB',
+      };
+    }
     if (snapshot.tonicity === 'hypotonic') {
       return {
         text:
@@ -158,13 +178,15 @@ export function CellMembraneStage({
   const waterChannelGap = 4 + params.waterPermeability * 5;
   const soluteGateOpen = params.largeSolutePermeability > 0.05;
 
-  // Determine net water arrow direction
-  const waterNetDir: 'in' | 'out' | 'balanced' =
-    snapshot.netWaterFluxPerSec > 0.0025
-      ? 'in'
-      : snapshot.netWaterFluxPerSec < -0.0025
-        ? 'out'
-        : 'balanced';
+  // Determine net water arrow direction (distinct from educational volume-limit clamping)
+  const waterNetDir: 'in' | 'out' | 'balanced' | 'clamped' =
+    snapshot.volumeLimitReached !== 'none'
+      ? 'clamped'
+      : snapshot.netWaterFluxPerSec > 0.0025
+        ? 'in'
+        : snapshot.netWaterFluxPerSec < -0.0025
+          ? 'out'
+          : 'balanced';
 
   const hasSmallDiffusing = params.smallSolutePermeability > 0.01;
   const soluteDiffusingDir: 'in' | 'out' | 'none' =
@@ -205,7 +227,7 @@ export function CellMembraneStage({
 
         <span
           style={{backgroundColor: tonicityBanner.bg, color: tonicityBanner.color}}
-          className="px-2.5 py-0.5 rounded-md font-mono text-[11px] font-bold tracking-tight whitespace-nowrap"
+          className="px-2.5 py-0.5 rounded-md font-mono text-[11px] font-bold tracking-tight leading-tight max-w-full"
         >
           {tonicityBanner.text}
         </span>
@@ -301,9 +323,13 @@ export function CellMembraneStage({
                 x="26"
                 y="34"
                 fill="#17243B"
-                fontSize="12"
+                fontSize="13"
                 fontWeight="700"
                 fontFamily="var(--font-inter), sans-serif"
+                stroke="#FFFFFF"
+                strokeWidth="3.5"
+                strokeLinejoin="round"
+                paintOrder="stroke"
               >
                 {tier === 'explorer'
                   ? 'Outside the Cell (Surrounding Water)'
@@ -311,15 +337,20 @@ export function CellMembraneStage({
               </text>
               <text
                 x="26"
-                y="50"
-                fill="#475569"
-                fontSize="11"
+                y="52"
+                fill="#334155"
+                fontSize="12"
+                fontWeight="600"
                 fontFamily="var(--font-mono), monospace"
+                stroke="#FFFFFF"
+                strokeWidth="3"
+                strokeLinejoin="round"
+                paintOrder="stroke"
               >
                 {tier === 'explorer'
-                  ? `Free Water: ${snapshot.outsideFreeWaterPct.toFixed(0)}%`
+                  ? `Water: ${snapshot.outsideFreeWaterPct.toFixed(1)}% · Solute: ${snapshot.outsideSolutePct.toFixed(1)}%`
                   : tier === 'discoverer'
-                    ? `Solute: ${snapshot.outsideSolutePct.toFixed(1)}% · Free Water: ${snapshot.outsideFreeWaterPct.toFixed(0)}%`
+                    ? `Solute: ${snapshot.outsideSolutePct.toFixed(1)}% · Water: ${snapshot.outsideFreeWaterPct.toFixed(1)}%`
                     : `C_out = ${snapshot.outsideSolutePct.toFixed(2)}% (${snapshot.outsideOsmolarityMOsm.toFixed(0)} mOsm/L)`}
               </text>
             </g>
@@ -464,24 +495,32 @@ export function CellMembraneStage({
                   x={CELL_CX}
                   y={f2(CELL_CY - radius + 28)}
                   fill="#0F766E"
-                  fontSize="11.5"
+                  fontSize="12.5"
                   fontWeight="700"
                   fontFamily="var(--font-inter), sans-serif"
                   textAnchor="middle"
+                  stroke="#F0FDF4"
+                  strokeWidth="3.5"
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
                 >
                   {tier === 'explorer' ? 'Inside the Cell' : 'Cytoplasm (Inside)'}
                 </text>
                 <text
                   x={CELL_CX}
-                  y={f2(CELL_CY - radius + 42)}
+                  y={f2(CELL_CY - radius + 44)}
                   fill="#17243B"
-                  fontSize="10.5"
+                  fontSize="11.5"
                   fontWeight="700"
                   fontFamily="var(--font-mono), monospace"
                   textAnchor="middle"
+                  stroke="#F0FDF4"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
                 >
                   {tier === 'explorer'
-                    ? `Free Water ${snapshot.insideFreeWaterPct.toFixed(0)}%`
+                    ? `Water ${snapshot.insideFreeWaterPct.toFixed(1)}%`
                     : `${snapshot.insideSolutePct.toFixed(1)}% solute`}
                 </text>
               </g>
@@ -570,10 +609,14 @@ export function CellMembraneStage({
                     x={f2(Math.max(92, CELL_CX - radius - 74))}
                     y={CELL_CY - 12}
                     fill="#0369A1"
-                    fontSize="11"
+                    fontSize="12"
                     fontWeight="700"
                     fontFamily="var(--font-mono), monospace"
                     textAnchor="middle"
+                    stroke="#FFFFFF"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
                   >
                     {tier === 'explorer' ? 'Water In →' : 'Net Osmosis IN →'}
                   </text>
@@ -606,10 +649,14 @@ export function CellMembraneStage({
                     x={f2(Math.max(92, CELL_CX - radius - 74))}
                     y={CELL_CY - 12}
                     fill="#0369A1"
-                    fontSize="11"
+                    fontSize="12"
                     fontWeight="700"
                     fontFamily="var(--font-mono), monospace"
                     textAnchor="middle"
+                    stroke="#FFFFFF"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
                   >
                     {tier === 'explorer' ? '← Water Out' : '← Net Osmosis OUT'}
                   </text>
@@ -643,14 +690,38 @@ export function CellMembraneStage({
                     x={f2(Math.max(100, CELL_CX - radius - 62))}
                     y={CELL_CY - 20}
                     fill="#0F766E"
-                    fontSize="10.5"
+                    fontSize="11.5"
                     fontWeight="700"
                     fontFamily="var(--font-mono), monospace"
                     textAnchor="middle"
+                    stroke="#FFFFFF"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
                   >
                     Water In = Out
                   </text>
                 </>
+              )}
+
+              {waterNetDir === 'clamped' && (
+                <text
+                  x={f2(Math.max(104, CELL_CX - radius - 72))}
+                  y={CELL_CY}
+                  fill={snapshot.volumeLimitReached === 'max' ? '#1D4ED8' : '#B45309'}
+                  fontSize="11.5"
+                  fontWeight="700"
+                  fontFamily="var(--font-mono), monospace"
+                  textAnchor="middle"
+                  stroke="#FFFFFF"
+                  strokeWidth="3.5"
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                >
+                  {snapshot.volumeLimitReached === 'max'
+                    ? 'At 142% Model Limit'
+                    : 'At 58% Model Limit'}
+                </text>
               )}
 
               {/* Solute / Small-Molecule Diffusion Arrow (Top Membrane Gate) */}
@@ -675,13 +746,17 @@ export function CellMembraneStage({
                     markerEnd="url(#bio-arrow-diffusion)"
                   />
                   <text
-                    x={CELL_CX + 78}
+                    x={CELL_CX + 82}
                     y={f2(Math.max(30, CELL_CY - radius - 22))}
                     fill="#0F766E"
-                    fontSize="10.5"
+                    fontSize="11.5"
                     fontWeight="700"
                     fontFamily="var(--font-mono), monospace"
                     textAnchor="middle"
+                    stroke="#FFFFFF"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
                   >
                     {params.largeSolutePermeability > 0.05
                       ? `Solute Diffusion ${soluteDiffusingDir === 'in' ? 'IN' : 'OUT'}`
@@ -692,17 +767,21 @@ export function CellMembraneStage({
             </g>
           )}
 
-          {/* Membrane Structural Callout (Bottom-Right) */}
+          {/* Membrane Structural Callout (Top-Right) */}
           {showLabels && (
             <g>
               <text
                 x={STAGE_W - 24}
                 y="34"
                 fill="#0F766E"
-                fontSize="11"
+                fontSize="12"
                 fontWeight="700"
                 fontFamily="var(--font-mono), monospace"
                 textAnchor="end"
+                stroke="#FFFFFF"
+                strokeWidth="3.5"
+                strokeLinejoin="round"
+                paintOrder="stroke"
               >
                 {soluteGateOpen
                   ? 'Solute Pores: OPEN'
@@ -710,11 +789,16 @@ export function CellMembraneStage({
               </text>
               <text
                 x={STAGE_W - 24}
-                y="49"
+                y="51"
                 fill="#0369A1"
-                fontSize="10.5"
+                fontSize="11.5"
+                fontWeight="600"
                 fontFamily="var(--font-mono), monospace"
                 textAnchor="end"
+                stroke="#FFFFFF"
+                strokeWidth="3"
+                strokeLinejoin="round"
+                paintOrder="stroke"
               >
                 Aquaporins: {(params.waterPermeability * 100).toFixed(0)}% open
               </text>
@@ -729,10 +813,15 @@ export function CellMembraneStage({
             <text
               x="32"
               y="-6"
-              fill="#475569"
-              fontSize="10"
+              fill="#334155"
+              fontSize="11"
+              fontWeight="600"
               fontFamily="var(--font-mono), monospace"
               textAnchor="middle"
+              stroke="#FFFFFF"
+              strokeWidth="3"
+              strokeLinejoin="round"
+              paintOrder="stroke"
             >
               10 μm scale
             </text>

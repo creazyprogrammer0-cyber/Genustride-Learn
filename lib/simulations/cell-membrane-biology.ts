@@ -78,26 +78,30 @@ export interface CellMembraneState {
   readonly rngState: number;
 }
 
+export type VolumeLimitState = 'none' | 'max' | 'min';
+
 export interface CellMembraneSnapshot {
-  readonly insideSolutePct: number; // current intracellular solute concentration (%)
-  readonly outsideSolutePct: number; // current extracellular solute concentration (%)
-  readonly insideOsmolarityMOsm: number; // ~50 mOsm/L per 1% solute (educational scale)
+  readonly insideSolutePct: number; // current intracellular large-solute concentration (% w/v)
+  readonly outsideSolutePct: number; // current extracellular large-solute concentration (% w/v)
+  readonly insideOsmolarityMOsm: number; // idealized scale: 50 mOsm/L per 1% non-electrolyte solute
   readonly outsideOsmolarityMOsm: number;
-  readonly insideFreeWaterPct: number; // 100 - insideSolutePct (relative water availability)
-  readonly outsideFreeWaterPct: number; // 100 - outsideSolutePct
+  readonly insideFreeWaterPct: number; // 100 - insideSolutePct (aqueous water fraction %)
+  readonly outsideFreeWaterPct: number; // 100 - outsideSolutePct (aqueous water fraction %)
   readonly insideSmallDiffusingPct: number; // small diffusing molecule concentration inside (%)
   readonly outsideSmallDiffusingPct: number; // small diffusing molecule concentration outside (%)
   readonly outsideVolumeRatio: number;
+  readonly reflectionSigma: number; // simplified Staverman reflection coefficient: sigma = 1 - P_s
   readonly effectiveOsmoticGradientPct: number; // sigma * (C_in - C_out); + drives water IN
   readonly soluteConcentrationGradientPct: number; // C_out - C_in; + drives solute diffusion IN
   readonly smallDiffusingGradientPct: number; // C_small_out - C_small_in
-  readonly netWaterFluxPerSec: number; // + into cell, - out of cell
-  readonly netLargeSoluteFluxPerSec: number; // + into cell, - out of cell (0 if impermeable)
-  readonly netSmallDiffusingFluxPerSec: number; // + into cell, - out of cell
-  readonly waterInwardThermalRate: number; // random water crossings IN (always > 0 if P_w > 0)
-  readonly waterOutwardThermalRate: number; // random water crossings OUT (always > 0 if P_w > 0)
+  readonly netWaterFluxPerSec: number; // V0 / s (+ into cell, - out of cell)
+  readonly netLargeSoluteFluxPerSec: number; // (% * V0) / s (+ into cell, - out of cell; 0 if impermeable)
+  readonly netSmallDiffusingFluxPerSec: number; // (% * V0) / s (+ into cell, - out of cell)
+  readonly waterInwardThermalRate: number; // relative random water crossings IN (always > 0 if P_w > 0)
+  readonly waterOutwardThermalRate: number; // relative random water crossings OUT (always > 0 if P_w > 0)
   readonly tonicity: TonicityState;
   readonly cellStructuralState: CellStructuralState;
+  readonly volumeLimitReached: VolumeLimitState;
   readonly isAtOsmoticEquilibrium: boolean;
   readonly isAtDiffusionEquilibrium: boolean;
   readonly isAtDynamicEquilibrium: boolean;
@@ -121,12 +125,19 @@ export const MAX_CELL_VOLUME = 1.42;
 export const INITIAL_SMALL_DIFFUSING_INSIDE_PCT = 1.0;
 export const INITIAL_SMALL_DIFFUSING_OUTSIDE_PCT = 6.0;
 
+/**
+ * Idealized educational conversion factor: 1% w/v = 50 mOsm/L.
+ * Corresponds to a non-dissociating organic solute of molar mass 200 g/mol
+ * (close to glucose at 180 g/mol ≈ 55.6 mOsm/L per 1% w/v). Dissociating
+ * ionic salts such as NaCl yield higher osmolarity per % w/v (~316 mOsm/L per 1%).
+ */
+export const MOSM_PER_PCT = 50;
+
 const OSMOTIC_RATE_CONST = 0.022; // calibrated so shifts unfold clearly over 5–20 s
 const LARGE_DIFFUSION_RATE_CONST = 0.065;
 const SMALL_DIFFUSION_RATE_CONST = 0.14;
 const EQUILIBRIUM_CONC_TOL = 0.12; // % difference threshold for isotonic/equilibrium classification
-const EQUILIBRIUM_FLUX_TOL = 0.0025;
-const MOSM_PER_PCT = 50; // educational scale: 6% ~ 300 mOsm/L
+const VOLUME_LIMIT_EPS = 1e-4;
 
 export const MEMBRANE_PERMEABILITY_PRESETS: readonly MembranePermeabilityPreset[] = [
   {
@@ -219,22 +230,27 @@ export const BIOLOGY_MODEL_ASSUMPTIONS: readonly {
   {
     title: 'Simplified Passive Transport Model (No Active ATP Pumps)',
     detail:
-      'Models passive diffusion (down concentration gradients) and osmosis (water movement across a selectively permeable membrane) without ATP-driven active transport pumps, endocytosis, or membrane electrical potentials.',
+      'Models passive diffusion (down concentration gradients) and osmosis (net water movement across a selectively permeable membrane) without ATP-driven active transport pumps, endocytosis, or membrane electrical potentials.',
   },
   {
-    title: 'Idealized Two-Compartment Aqueous System',
+    title: 'Conserved Two-Compartment Volumes, Concentration & Osmolarity Scale',
     detail:
-      'Treats the cell interior and surrounding extracellular bath (3× baseline cell volume) as well-mixed aqueous compartments with conserved total water and solute quantities.',
+      'Total fluid volume is conserved at 4.0 V₀ (1.0 V₀ baseline cell + 3.0 V₀ extracellular bath). Solute amounts (n = C · V) stay strictly conserved unless you edit concentrations with sliders, so C = n / V updates whenever volume shifts. Osmolarity uses an idealized non-dissociating organic solute scale (1% w/v = 50 mOsm/L, comparable to ~200 g/mol sugar; dissociating salts like NaCl produce higher osmolarity per %).',
   },
   {
-    title: 'Bounded Elastic Membrane (No Cell Lysis / Bursting)',
+    title: 'Simplified Reflection Coefficient (σ = 1 − P_s)',
     detail:
-      'Real animal cells without a cell wall can burst (lyse) in extreme hypotonic fresh water, while plant cells develop rigid cell-wall turgor pressure. This educational model bounds cell volume between 58% and 142% so students can explore reversible swelling and shrinking safely.',
+      'Effective osmotic pull is modeled linearly as σ = 1 − P_s: solutes blocked by the membrane (P_s = 0, σ = 1) exert full osmotic pull, whereas freely crossing solutes (P_s → 1, σ → 0) diffuse instead of sustaining osmosis. Real biological membranes exhibit nonlinear selectivity shaped by pore geometry, hydration shells, charge, and specific channel proteins.',
   },
   {
-    title: 'Representative Molecular Particles, Not Molecular Dynamics',
+    title: 'Educational Volume Constraints (58%–142%, Not Universal Biological Limits)',
     detail:
-      'The 2D animated particles illustrate thermal agitation, selective bouncing, and bidirectional crossings at dynamic equilibrium; macroscopic concentrations and fluxes follow continuous transport equations rather than full atomistic physics.',
+      'The 58% minimum and 142% maximum volume caps are educational model boundaries so students can observe reversible swelling and shrinking without cell rupture. Real animal cells lack a rigid wall and can burst (lyse) in extreme hypotonic water, while plant cells develop rigid cell-wall turgor pressure.',
+  },
+  {
+    title: 'Representative Molecular Particles, Not Atomistic Molecular Dynamics',
+    detail:
+      'The 2D animated molecules illustrate thermal agitation, selective membrane bouncing, and bidirectional crossings at dynamic equilibrium; macroscopic concentrations and fluxes follow continuous compartmental equations rather than full molecular dynamics.',
   },
 ] as const;
 
@@ -317,6 +333,107 @@ function computeCellRadiusPx(cellVolumeRatio: number): number {
   return BASE_CELL_RADIUS_PX * Math.sqrt(clampFinite(cellVolumeRatio, MIN_CELL_VOLUME, MAX_CELL_VOLUME, 1.0));
 }
 
+function spawnParticleOnSide(
+  id: number,
+  kind: ParticleKind,
+  side: 'inside' | 'outside',
+  cellRadiusPx: number,
+  speed: number,
+  rand: () => number
+): CellularParticle {
+  if (side === 'inside') {
+    const angle = rand() * Math.PI * 2;
+    const dist = Math.sqrt(rand()) * Math.max(24, cellRadiusPx - 18);
+    const vAngle = rand() * Math.PI * 2;
+    return {
+      id,
+      kind,
+      x: CELL_CX + Math.cos(angle) * dist,
+      y: CELL_CY + Math.sin(angle) * dist,
+      vx: Math.cos(vAngle) * speed,
+      vy: Math.sin(vAngle) * speed,
+      side: 'inside',
+    };
+  }
+
+  const minDist = cellRadiusPx + 20;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const x = 32 + rand() * (STAGE_W - 64);
+    const y = 32 + rand() * (STAGE_H - 64);
+    if (Math.hypot(x - CELL_CX, y - CELL_CY) >= minDist) {
+      const vAngle = rand() * Math.PI * 2;
+      return {
+        id,
+        kind,
+        x,
+        y,
+        vx: Math.cos(vAngle) * speed,
+        vy: Math.sin(vAngle) * speed,
+        side: 'outside',
+      };
+    }
+  }
+
+  const fallbackAngle = rand() * Math.PI * 2;
+  const vAngle = rand() * Math.PI * 2;
+  return {
+    id,
+    kind,
+    x: clampFinite(
+      CELL_CX + Math.cos(fallbackAngle) * (minDist + 24),
+      28,
+      STAGE_W - 28
+    ),
+    y: clampFinite(
+      CELL_CY + Math.sin(fallbackAngle) * (minDist + 24),
+      28,
+      STAGE_H - 28
+    ),
+    vx: Math.cos(vAngle) * speed,
+    vy: Math.sin(vAngle) * speed,
+    side: 'outside',
+  };
+}
+
+function desiredSoluteParticleCounts(
+  insideSolutePct: number,
+  outsideSolutePct: number
+): {insideCount: number; outsideCount: number} {
+  // Visual count tracks compartment solute concentration clearly (0..18 inside, 0..28 outside)
+  return {
+    insideCount: Math.max(0, Math.round(insideSolutePct * 1.8)),
+    outsideCount: Math.max(0, Math.round(outsideSolutePct * 2.8)),
+  };
+}
+
+function desiredWaterParticleCounts(
+  cellVolumeRatio: number,
+  insideFreeWaterPct: number,
+  outsideFreeWaterPct: number,
+  totalWaterParticles: number
+): {insideTarget: number} {
+  // Weight visual partition by calculated compartment water volume so swelling visibly draws
+  // water particles inside, shrinking visibly moves them outside, and isotonic holds steady.
+  const outsideVol = Math.max(0.5, TOTAL_SYSTEM_VOLUME - cellVolumeRatio);
+  const insideWaterMass = cellVolumeRatio * (insideFreeWaterPct / 100);
+  const outsideWaterMass = outsideVol * (outsideFreeWaterPct / 100);
+  const fracInside =
+    insideWaterMass / Math.max(1e-6, insideWaterMass + outsideWaterMass);
+  // Slight 1.25x visual boost inside the smaller 2D cell circle keeps cytoplasm legible
+  const weightedInside =
+    (fracInside * 1.25) / (fracInside * 1.25 + (1 - fracInside));
+  return {
+    insideTarget: Math.round(
+      clampFinite(
+        weightedInside * totalWaterParticles,
+        4,
+        totalWaterParticles - 8,
+        Math.round(totalWaterParticles * 0.3)
+      )
+    ),
+  };
+}
+
 function createSeededParticles(
   params: CellMembraneParams,
   cellRadiusPx: number,
@@ -332,79 +449,218 @@ function createSeededParticles(
   const particles: CellularParticle[] = [];
   let nextId = 1;
 
-  const spawnInside = (kind: ParticleKind, speed: number) => {
-    const angle = rand() * Math.PI * 2;
-    const dist = Math.sqrt(rand()) * Math.max(24, cellRadiusPx - 18);
-    const vAngle = rand() * Math.PI * 2;
-    particles.push({
-      id: nextId++,
-      kind,
-      x: CELL_CX + Math.cos(angle) * dist,
-      y: CELL_CY + Math.sin(angle) * dist,
-      vx: Math.cos(vAngle) * speed,
-      vy: Math.sin(vAngle) * speed,
-      side: 'inside',
-    });
-  };
-
-  const spawnOutside = (kind: ParticleKind, speed: number) => {
-    const minDist = cellRadiusPx + 20;
-    for (let attempt = 0; attempt < 20; attempt++) {
-      const x = 32 + rand() * (STAGE_W - 64);
-      const y = 32 + rand() * (STAGE_H - 64);
-      const d = Math.hypot(x - CELL_CX, y - CELL_CY);
-      if (d >= minDist) {
-        const vAngle = rand() * Math.PI * 2;
-        particles.push({
-          id: nextId++,
-          kind,
-          x,
-          y,
-          vx: Math.cos(vAngle) * speed,
-          vy: Math.sin(vAngle) * speed,
-          side: 'outside',
-        });
-        return;
-      }
-    }
-    const fallbackAngle = rand() * Math.PI * 2;
-    const vAngle = rand() * Math.PI * 2;
-    particles.push({
-      id: nextId++,
-      kind,
-      x: clampFinite(CELL_CX + Math.cos(fallbackAngle) * (minDist + 24), 28, STAGE_W - 28),
-      y: clampFinite(CELL_CY + Math.sin(fallbackAngle) * (minDist + 24), 28, STAGE_H - 28),
-      vx: Math.cos(vAngle) * speed,
-      vy: Math.sin(vAngle) * speed,
-      side: 'outside',
-    });
-  };
-
-  // Water molecules (more abundant where solute concentration is lower)
-  const insideWaterCount = Math.max(
-    8,
-    Math.round(18 - params.initialInsideSolutePct * 0.8)
+  // Water molecules: fixed total inventory (48) partitioned consistently with initial water volume
+  const totalWater = 48;
+  const insideFreeWater = 100 - params.initialInsideSolutePct;
+  const outsideFreeWater = 100 - params.initialOutsideSolutePct;
+  const {insideTarget: insideWaterCount} = desiredWaterParticleCounts(
+    INITIAL_CELL_VOLUME,
+    insideFreeWater,
+    outsideFreeWater,
+    totalWater
   );
-  const outsideWaterCount = Math.max(
-    14,
-    Math.round(32 - params.initialOutsideSolutePct * 1.4)
-  );
-  for (let i = 0; i < insideWaterCount; i++) spawnInside('water', 44 + rand() * 22);
-  for (let i = 0; i < outsideWaterCount; i++) spawnOutside('water', 44 + rand() * 22);
+  const outsideWaterCount = totalWater - insideWaterCount;
+
+  for (let i = 0; i < insideWaterCount; i++) {
+    particles.push(
+      spawnParticleOnSide(nextId++, 'water', 'inside', cellRadiusPx, 44 + rand() * 22, rand)
+    );
+  }
+  for (let i = 0; i < outsideWaterCount; i++) {
+    particles.push(
+      spawnParticleOnSide(nextId++, 'water', 'outside', cellRadiusPx, 44 + rand() * 22, rand)
+    );
+  }
 
   // Large osmotic solute particles (proportional to inside/outside concentrations)
-  const insideSoluteCount = Math.round(params.initialInsideSolutePct * 1.8);
-  const outsideSoluteCount = Math.round(params.initialOutsideSolutePct * 2.8);
-  for (let i = 0; i < insideSoluteCount; i++) spawnInside('large-solute', 24 + rand() * 14);
-  for (let i = 0; i < outsideSoluteCount; i++) spawnOutside('large-solute', 24 + rand() * 14);
+  const {insideCount: insideSoluteCount, outsideCount: outsideSoluteCount} =
+    desiredSoluteParticleCounts(
+      params.initialInsideSolutePct,
+      params.initialOutsideSolutePct
+    );
+  for (let i = 0; i < insideSoluteCount; i++) {
+    particles.push(
+      spawnParticleOnSide(
+        nextId++,
+        'large-solute',
+        'inside',
+        cellRadiusPx,
+        24 + rand() * 14,
+        rand
+      )
+    );
+  }
+  for (let i = 0; i < outsideSoluteCount; i++) {
+    particles.push(
+      spawnParticleOnSide(
+        nextId++,
+        'large-solute',
+        'outside',
+        cellRadiusPx,
+        24 + rand() * 14,
+        rand
+      )
+    );
+  }
 
   // Small diffusing molecules (e.g., O2) shown when small-solute permeability is active
   if (params.smallSolutePermeability > 0.01) {
-    for (let i = 0; i < 3; i++) spawnInside('small-diffusing', 52 + rand() * 20);
-    for (let i = 0; i < 14; i++) spawnOutside('small-diffusing', 52 + rand() * 20);
+    for (let i = 0; i < 3; i++) {
+      particles.push(
+        spawnParticleOnSide(
+          nextId++,
+          'small-diffusing',
+          'inside',
+          cellRadiusPx,
+          52 + rand() * 20,
+          rand
+        )
+      );
+    }
+    for (let i = 0; i < 14; i++) {
+      particles.push(
+        spawnParticleOnSide(
+          nextId++,
+          'small-diffusing',
+          'outside',
+          cellRadiusPx,
+          52 + rand() * 20,
+          rand
+        )
+      );
+    }
   }
 
   return {particles, rngState: rng};
+}
+
+/**
+ * Synchronizes visual solute and small-diffusing particles after a mid-simulation
+ * user intervention (e.g. changing inside/outside solute sliders or toggling a
+ * small-solute permeability preset) without resetting cell volume or elapsed time.
+ */
+export function syncParticlesToCompartmentState(
+  rawParams: CellMembraneParams,
+  state: CellMembraneState
+): CellMembraneState {
+  const params = sanitizeCellMembraneParams(rawParams);
+  const snap = computeCellMembraneSnapshot(params, state);
+  const radius = snap.cellRadiusPx;
+
+  let rng = state.rngState;
+  const rand = () => {
+    const r = nextRand(rng);
+    rng = r.nextState;
+    return r.value;
+  };
+
+  let nextId =
+    state.particles.reduce((maxId, p) => Math.max(maxId, p.id), 0) + 1;
+
+  // Preserve water particles as-is; reconcile large-solute counts per side and small-diffusing presence
+  const waterParticles = state.particles.filter((p) => p.kind === 'water');
+  let insideLarge = state.particles.filter(
+    (p) => p.kind === 'large-solute' && p.side === 'inside'
+  );
+  let outsideLarge = state.particles.filter(
+    (p) => p.kind === 'large-solute' && p.side === 'outside'
+  );
+
+  const {insideCount: targetInLarge, outsideCount: targetOutLarge} =
+    desiredSoluteParticleCounts(snap.insideSolutePct, snap.outsideSolutePct);
+
+  if (insideLarge.length > targetInLarge) {
+    insideLarge = insideLarge.slice(0, targetInLarge);
+  } else {
+    while (insideLarge.length < targetInLarge) {
+      insideLarge = [
+        ...insideLarge,
+        spawnParticleOnSide(
+          nextId++,
+          'large-solute',
+          'inside',
+          radius,
+          24 + rand() * 14,
+          rand
+        ),
+      ];
+    }
+  }
+
+  if (outsideLarge.length > targetOutLarge) {
+    outsideLarge = outsideLarge.slice(0, targetOutLarge);
+  } else {
+    while (outsideLarge.length < targetOutLarge) {
+      outsideLarge = [
+        ...outsideLarge,
+        spawnParticleOnSide(
+          nextId++,
+          'large-solute',
+          'outside',
+          radius,
+          24 + rand() * 14,
+          rand
+        ),
+      ];
+    }
+  }
+
+  let smallParticles = state.particles.filter((p) => p.kind === 'small-diffusing');
+  if (params.smallSolutePermeability <= 0.01) {
+    smallParticles = [];
+  } else if (smallParticles.length === 0) {
+    const totalSmall = 17;
+    const totalSmallMass = Math.max(
+      1e-6,
+      state.insideSmallDiffusingAmount + state.outsideSmallDiffusingAmount
+    );
+    const insideSmallCount = Math.round(
+      clampFinite(
+        (state.insideSmallDiffusingAmount / totalSmallMass) * totalSmall * 1.4,
+        1,
+        totalSmall - 2,
+        3
+      )
+    );
+    const outsideSmallCount = totalSmall - insideSmallCount;
+    const spawned: CellularParticle[] = [];
+    for (let i = 0; i < insideSmallCount; i++) {
+      spawned.push(
+        spawnParticleOnSide(
+          nextId++,
+          'small-diffusing',
+          'inside',
+          radius,
+          52 + rand() * 20,
+          rand
+        )
+      );
+    }
+    for (let i = 0; i < outsideSmallCount; i++) {
+      spawned.push(
+        spawnParticleOnSide(
+          nextId++,
+          'small-diffusing',
+          'outside',
+          radius,
+          52 + rand() * 20,
+          rand
+        )
+      );
+    }
+    smallParticles = spawned;
+  }
+
+  return {
+    ...state,
+    particles: [
+      ...waterParticles,
+      ...insideLarge,
+      ...outsideLarge,
+      ...smallParticles,
+    ],
+    rngState: rng,
+  };
 }
 
 export function createInitialCellMembraneState(
@@ -459,31 +715,36 @@ export function computeCellMembraneSnapshot(
     state.outsideSmallDiffusingAmount / outsideVol
   );
 
-  // Relative free water availability (higher solute = lower free water fraction)
-  const insideFreeWaterPct = clampFinite(100 - insideSolutePct * 5, 10, 100, 85);
-  const outsideFreeWaterPct = clampFinite(100 - outsideSolutePct * 5, 10, 100, 85);
+  // Exact aqueous solvent percentage: solute% + water% = 100%
+  const insideFreeWaterPct = clampFinite(100 - insideSolutePct, 0, 100, 97);
+  const outsideFreeWaterPct = clampFinite(100 - outsideSolutePct, 0, 100, 97);
 
-  // Staverman reflection coefficient sigma = 1 - P_solute:
-  // Full osmotic pull when solutes are blocked (sigma = 1); diminishes when membrane is freely porous.
-  const reflectionSigma = 1 - params.largeSolutePermeability;
+  // Simplified Staverman reflection coefficient sigma = 1 - P_solute:
+  // Full osmotic pull when solutes are blocked (sigma = 1); diminishes as solute permeability rises.
+  const reflectionSigma = clampFinite(1 - params.largeSolutePermeability, 0, 1, 1);
   const rawSoluteDiffInMinusOut = insideSolutePct - outsideSolutePct;
-  const effectiveOsmoticGradientPct = reflectionSigma * rawSoluteDiffInMinusOut;
+  const effectiveOsmoticGradientPct =
+    reflectionSigma * rawSoluteDiffInMinusOut || 0;
   const soluteConcentrationGradientPct = outsideSolutePct - insideSolutePct;
   const smallDiffusingGradientPct =
     outsideSmallDiffusingPct - insideSmallDiffusingPct;
 
-  // Compute instantaneous net water flux (positive = into cell)
-  let netWaterFluxPerSec =
+  // Compute instantaneous net water flux (V0 / s; positive = into cell)
+  const rawNetWaterFluxPerSec =
     OSMOTIC_RATE_CONST * params.waterPermeability * effectiveOsmoticGradientPct || 0;
+  let netWaterFluxPerSec = rawNetWaterFluxPerSec;
+  let volumeLimitReached: VolumeLimitState = 'none';
 
-  // Apply mechanical boundary damping near elastic membrane limits
-  if (cellVol >= MAX_CELL_VOLUME - 0.002 && netWaterFluxPerSec > 0) {
+  // Apply educational elastic membrane volume bounds without disguising them as isotonic equilibrium
+  if (cellVol >= MAX_CELL_VOLUME - VOLUME_LIMIT_EPS && rawNetWaterFluxPerSec > 0) {
     netWaterFluxPerSec = 0;
-  } else if (cellVol <= MIN_CELL_VOLUME + 0.002 && netWaterFluxPerSec < 0) {
+    volumeLimitReached = 'max';
+  } else if (cellVol <= MIN_CELL_VOLUME + VOLUME_LIMIT_EPS && rawNetWaterFluxPerSec < 0) {
     netWaterFluxPerSec = 0;
+    volumeLimitReached = 'min';
   }
 
-  // Fick's Law passive solute diffusion fluxes (positive = into cell)
+  // Fick's Law passive solute diffusion fluxes (% * V0 / s; positive = into cell)
   const netLargeSoluteFluxPerSec =
     LARGE_DIFFUSION_RATE_CONST *
       params.largeSolutePermeability *
@@ -521,8 +782,9 @@ export function computeCellMembraneSnapshot(
     cellStructuralState = 'shrunken';
   }
 
+  // True osmotic equilibrium requires the effective osmotic gradient itself to vanish
+  // (not merely hitting the educational elastic volume boundary)
   const isAtOsmoticEquilibrium =
-    Math.abs(netWaterFluxPerSec) < EQUILIBRIUM_FLUX_TOL ||
     Math.abs(effectiveOsmoticGradientPct) <= EQUILIBRIUM_CONC_TOL;
 
   const largeDiffusionDone =
@@ -533,7 +795,9 @@ export function computeCellMembraneSnapshot(
     Math.abs(smallDiffusingGradientPct) <= EQUILIBRIUM_CONC_TOL;
   const isAtDiffusionEquilibrium = largeDiffusionDone && smallDiffusionDone;
   const isAtDynamicEquilibrium =
-    isAtOsmoticEquilibrium && isAtDiffusionEquilibrium;
+    volumeLimitReached === 'none' &&
+    isAtOsmoticEquilibrium &&
+    isAtDiffusionEquilibrium;
 
   return {
     insideSolutePct,
@@ -545,6 +809,7 @@ export function computeCellMembraneSnapshot(
     insideSmallDiffusingPct,
     outsideSmallDiffusingPct,
     outsideVolumeRatio: outsideVol,
+    reflectionSigma,
     effectiveOsmoticGradientPct,
     soluteConcentrationGradientPct,
     smallDiffusingGradientPct,
@@ -555,6 +820,7 @@ export function computeCellMembraneSnapshot(
     waterOutwardThermalRate,
     tonicity,
     cellStructuralState,
+    volumeLimitReached,
     isAtOsmoticEquilibrium,
     isAtDiffusionEquilibrium,
     isAtDynamicEquilibrium,
@@ -638,10 +904,60 @@ export function stepCellMembraneState(
 
     elapsed += h;
 
-    // 4. Advance 2D representative particles with selective membrane interactions
+    // 4. Advance 2D representative particles with area-compensated selective membrane crossings
+    // so visual populations track calculated osmotic & diffusion fluxes instead of draining into
+    // the geometrically larger outer SVG bath.
     const radius = computeCellRadiusPx(cellVol);
     const innerBound = Math.max(20, radius - 9);
     const outerBound = radius + 9;
+
+    const postOutsideVol = Math.max(0.5, TOTAL_SYSTEM_VOLUME - cellVol);
+    const postInSolPct = Math.max(0, inSol / cellVol);
+    const postOutSolPct = Math.max(0, outSol / postOutsideVol);
+    const postInWaterPct = clampFinite(100 - postInSolPct, 0, 100, 97);
+    const postOutWaterPct = clampFinite(100 - postOutSolPct, 0, 100, 97);
+
+    const totalWaterCount = particles.filter((p) => p.kind === 'water').length;
+    const totalLargeCount = particles.filter((p) => p.kind === 'large-solute').length;
+    const totalSmallCount = particles.filter((p) => p.kind === 'small-diffusing').length;
+
+    let curWaterIn = particles.filter((p) => p.kind === 'water' && p.side === 'inside').length;
+    let curLargeIn = particles.filter((p) => p.kind === 'large-solute' && p.side === 'inside').length;
+    let curSmallIn = particles.filter((p) => p.kind === 'small-diffusing' && p.side === 'inside').length;
+
+    const targetWaterIn =
+      totalWaterCount > 0
+        ? desiredWaterParticleCounts(
+            cellVol,
+            postInWaterPct,
+            postOutWaterPct,
+            totalWaterCount
+          ).insideTarget
+        : 0;
+
+    // For permeable solutes, target inside share tracks the calculated concentration ratio
+    // weighted by the visual count scale (1.8 inside vs 2.8 outside)
+    const largeWeightedIn = postInSolPct * 1.8;
+    const largeWeightedOut = postOutSolPct * 2.8;
+    const targetLargeIn =
+      totalLargeCount > 0 && largeWeightedIn + largeWeightedOut > 1e-6
+        ? Math.round(
+            (largeWeightedIn / (largeWeightedIn + largeWeightedOut)) *
+              totalLargeCount
+          )
+        : curLargeIn;
+
+    const postInSmallPct = Math.max(0, inSmall / cellVol);
+    const postOutSmallPct = Math.max(0, outSmall / postOutsideVol);
+    const smallWeightedIn = postInSmallPct * 1.8;
+    const smallWeightedOut = postOutSmallPct * 2.8;
+    const targetSmallIn =
+      totalSmallCount > 0 && smallWeightedIn + smallWeightedOut > 1e-6
+        ? Math.round(
+            (smallWeightedIn / (smallWeightedIn + smallWeightedOut)) *
+              totalSmallCount
+          )
+        : curSmallIn;
 
     const rand = () => {
       const r = nextRand(rng);
@@ -656,15 +972,34 @@ export function stepCellMembraneState(
       let vx = clampFinite(p.vx + jitterX, -75, 75, p.vx);
       let vy = clampFinite(p.vy + jitterY, -75, 75, p.vy);
 
-      // Subtle osmotic bias on water particles near the membrane so directional drift is intuitive
+      // Subtle radial drift bias on permeable species when a net gradient exists
       const prevDx = p.x - CELL_CX;
       const prevDy = p.y - CELL_CY;
       const prevDist = Math.hypot(prevDx, prevDy) || 1;
-      if (p.kind === 'water' && Math.abs(snap.netWaterFluxPerSec) > EQUILIBRIUM_FLUX_TOL) {
-        const radialUnitX = prevDx / prevDist;
-        const radialUnitY = prevDy / prevDist;
+      const radialUnitX = prevDx / prevDist;
+      const radialUnitY = prevDy / prevDist;
+
+      if (p.kind === 'water' && Math.abs(snap.netWaterFluxPerSec) > 0.0025) {
         const pullSign = snap.netWaterFluxPerSec > 0 ? -1 : 1; // inward when +flux
         const bias = Math.min(18, Math.abs(snap.netWaterFluxPerSec) * 180) * h;
+        vx += radialUnitX * pullSign * bias;
+        vy += radialUnitY * pullSign * bias;
+      } else if (
+        p.kind === 'large-solute' &&
+        params.largeSolutePermeability > 0.01 &&
+        Math.abs(snap.netLargeSoluteFluxPerSec) > 0.015
+      ) {
+        const pullSign = snap.netLargeSoluteFluxPerSec > 0 ? -1 : 1;
+        const bias = Math.min(12, Math.abs(snap.netLargeSoluteFluxPerSec) * 45) * h;
+        vx += radialUnitX * pullSign * bias;
+        vy += radialUnitY * pullSign * bias;
+      } else if (
+        p.kind === 'small-diffusing' &&
+        params.smallSolutePermeability > 0.01 &&
+        Math.abs(snap.netSmallDiffusingFluxPerSec) > 0.015
+      ) {
+        const pullSign = snap.netSmallDiffusingFluxPerSec > 0 ? -1 : 1;
+        const bias = Math.min(14, Math.abs(snap.netSmallDiffusingFluxPerSec) * 35) * h;
         vx += radialUnitX * pullSign * bias;
         vy += radialUnitY * pullSign * bias;
       }
@@ -694,7 +1029,7 @@ export function stepCellMembraneState(
       const ux = dx / dist;
       const uy = dy / dist;
 
-      // Determine membrane permeability probability for this particle kind
+      // Determine membrane permeability and target balance for this particle kind
       const perm =
         p.kind === 'water'
           ? params.waterPermeability
@@ -702,13 +1037,41 @@ export function stepCellMembraneState(
             ? params.smallSolutePermeability
             : params.largeSolutePermeability;
 
+      const curCount =
+        p.kind === 'water'
+          ? curWaterIn
+          : p.kind === 'small-diffusing'
+            ? curSmallIn
+            : curLargeIn;
+      const targetCount =
+        p.kind === 'water'
+          ? targetWaterIn
+          : p.kind === 'small-diffusing'
+            ? targetSmallIn
+            : targetLargeIn;
+      const excessInside = curCount - targetCount;
+
       let side = p.side;
 
       // Check membrane crossing attempt from inside -> outside
       if (p.side === 'inside' && dist >= innerBound) {
-        const allowCross = perm > 0.01 && rand() < perm * 0.65;
+        let allowCross = false;
+        if (perm > 0.01) {
+          // Area-compensated base outward probability keeps bidirectional crossings active
+          // at equilibrium without draining the smaller inner circle into the larger outer bath.
+          const pOut =
+            excessInside > 0
+              ? Math.min(0.95, perm * (0.28 + 0.16 * excessInside))
+              : excessInside < 0
+                ? perm * 0.04
+                : perm * 0.22;
+          allowCross = rand() < pOut;
+        }
         if (allowCross) {
           side = 'outside';
+          if (p.kind === 'water') curWaterIn -= 1;
+          else if (p.kind === 'small-diffusing') curSmallIn -= 1;
+          else curLargeIn -= 1;
           nx = CELL_CX + ux * (outerBound + 4);
           ny = CELL_CY + uy * (outerBound + 4);
         } else {
@@ -722,9 +1085,22 @@ export function stepCellMembraneState(
           }
         }
       } else if (p.side === 'outside' && dist <= outerBound) {
-        const allowCross = perm > 0.01 && rand() < perm * 0.65;
+        let allowCross = false;
+        if (perm > 0.01) {
+          const deficitInside = targetCount - curCount;
+          const pIn =
+            deficitInside > 0
+              ? Math.min(0.98, perm * (0.68 + 0.15 * deficitInside))
+              : deficitInside < 0
+                ? perm * 0.08
+                : perm * 0.62;
+          allowCross = rand() < pIn;
+        }
         if (allowCross) {
           side = 'inside';
+          if (p.kind === 'water') curWaterIn += 1;
+          else if (p.kind === 'small-diffusing') curSmallIn += 1;
+          else curLargeIn += 1;
           nx = CELL_CX + ux * (innerBound - 4);
           ny = CELL_CY + uy * (innerBound - 4);
         } else {

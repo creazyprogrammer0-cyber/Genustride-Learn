@@ -31,6 +31,7 @@ import {
   MAX_SOLUTE_PCT,
   MEMBRANE_PERMEABILITY_PRESETS,
   MIN_SOLUTE_PCT,
+  MOSM_PER_PCT,
   TOTAL_SYSTEM_VOLUME,
   WATER_ENVIRONMENT_PRESETS,
   computeCellMembraneSnapshot,
@@ -39,6 +40,7 @@ import {
   getWaterEnvironmentPreset,
   sanitizeCellMembraneParams,
   stepCellMembraneState,
+  syncParticlesToCompartmentState,
   type CellMembraneParams,
   type CellMembraneState,
   type MembranePermeabilityId,
@@ -189,7 +191,7 @@ export function CellMembraneLab({
         setSimState(fresh);
       } else {
         const outsideVol = Math.max(0.5, TOTAL_SYSTEM_VOLUME - cur.cellVolumeRatio);
-        const updated: CellMembraneState = {
+        const updatedAmounts: CellMembraneState = {
           ...cur,
           insideSoluteAmount:
             patch.initialInsideSolutePct !== undefined
@@ -200,8 +202,9 @@ export function CellMembraneLab({
               ? nextParams.initialOutsideSolutePct * outsideVol
               : cur.outsideSoluteAmount,
         };
-        stateRef.current = updated;
-        setSimState(updated);
+        const synced = syncParticlesToCompartmentState(nextParams, updatedAmounts);
+        stateRef.current = synced;
+        setSimState(synced);
       }
     },
     []
@@ -248,11 +251,18 @@ export function CellMembraneLab({
       paramsRef.current = nextParams;
       setParams(nextParams);
 
-      // Re-seed particle inventory if small diffusing species toggled on/off or before t=0
-      if (stateRef.current.elapsedSec < 0.05 || smallPresenceChanged) {
+      if (stateRef.current.elapsedSec < 0.05) {
         const fresh = createInitialCellMembraneState(nextParams);
         stateRef.current = fresh;
         setSimState(fresh);
+      } else if (smallPresenceChanged) {
+        // Add or remove small diffusing particles cleanly without wiping cell volume/time
+        const synced = syncParticlesToCompartmentState(
+          nextParams,
+          stateRef.current
+        );
+        stateRef.current = synced;
+        setSimState(synced);
       }
     },
     []
@@ -438,6 +448,7 @@ export function CellMembraneLab({
         prompt={tierGuide.prediction.prompt}
         options={tierGuide.prediction.options}
         selectedOptionId={selectedPredictions[activeTier]}
+        subtitle="Pick your prediction, then test it in the cell chamber"
         onSelectOption={(optionId) =>
           setSelectedPredictions((prev) => ({
             ...prev,
@@ -482,7 +493,7 @@ export function CellMembraneLab({
             {/* Speed Selector + Visual Overlay Toggles */}
             <div className="pt-3 border-t border-[#E6EBF2] flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex flex-wrap items-center gap-4">
-                <label className="min-h-[36px] inline-flex items-center gap-2 font-semibold text-[#17243B] cursor-pointer">
+                <label className="min-h-[40px] inline-flex items-center gap-2 font-semibold text-[#17243B] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showFlowArrows}
@@ -492,7 +503,7 @@ export function CellMembraneLab({
                   <span>Show Flow Arrows</span>
                 </label>
 
-                <label className="min-h-[36px] inline-flex items-center gap-2 font-semibold text-[#17243B] cursor-pointer">
+                <label className="min-h-[40px] inline-flex items-center gap-2 font-semibold text-[#17243B] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showLabels}
@@ -517,7 +528,7 @@ export function CellMembraneLab({
                       type="button"
                       aria-pressed={isActive}
                       onClick={() => handleSpeedChange(opt.value)}
-                      className={`min-h-[34px] px-2.5 py-1 rounded-md border font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
+                      className={`min-h-[40px] px-2.5 py-1 rounded-md border font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
                         isActive
                           ? 'bg-[#0F766E] text-white border-[#0F766E]'
                           : 'bg-[#F6F9FF] text-[#17243B] border-[#E6EBF2] hover:border-[#0F766E]/60'
@@ -550,36 +561,47 @@ export function CellMembraneLab({
           {/* Age-Calibrated Concentration & Transport Readouts */}
           {activeTier === 'explorer' ? (
             <div className="rounded-xl bg-[#F6F9FF] border border-[#E6EBF2] p-5 space-y-4">
-              <div className="text-xs font-semibold text-[#17243B]">
-                Water Room Comparison (Where Is More Free Water?)
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="text-xs font-semibold text-[#17243B]">
+                  Crowding vs. Free Water Comparison
+                </div>
+                <div className="text-[11px] font-mono text-[#475569]">
+                  Water % + Solute % = 100%
+                </div>
               </div>
 
               <div className="space-y-3">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-[#0369A1]">Free Water Inside Cell</span>
+                    <span className="text-[#0369A1]">Inside Cell: Dissolved Crowding</span>
                     <span className="font-mono tabular-nums text-[#475569]">
-                      {snapshot.insideFreeWaterPct.toFixed(0)}%
+                      {snapshot.insideSolutePct.toFixed(1)}% solute ·{' '}
+                      {snapshot.insideFreeWaterPct.toFixed(1)}% water
                     </span>
                   </div>
                   <div className="h-3 rounded-full bg-white border border-[#E6EBF2] overflow-hidden">
                     <div
-                      style={{width: `${snapshot.insideFreeWaterPct.toFixed(1)}%`}}
-                      className="h-full bg-[#0284C7] rounded-full transition-[width] duration-150"
+                      style={{
+                        width: `${Math.min(100, snapshot.insideSolutePct * 10).toFixed(1)}%`,
+                      }}
+                      className="h-full bg-[#B45309] rounded-full transition-[width] duration-150"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-[#0F766E]">Free Water Outside Cell</span>
+                    <span className="text-[#0F766E]">Outside Cell: Dissolved Crowding</span>
                     <span className="font-mono tabular-nums text-[#475569]">
-                      {snapshot.outsideFreeWaterPct.toFixed(0)}%
+                      {snapshot.outsideSolutePct.toFixed(1)}% solute ·{' '}
+                      {snapshot.outsideFreeWaterPct.toFixed(1)}% water
                     </span>
                   </div>
                   <div className="h-3 rounded-full bg-white border border-[#E6EBF2] overflow-hidden">
                     <div
-                      style={{width: `${snapshot.outsideFreeWaterPct.toFixed(1)}%`}}
+                      style={{
+                        width: `${Math.min(100, snapshot.outsideSolutePct * 10).toFixed(1)}%`,
+                      }}
                       className="h-full bg-[#0F766E] rounded-full transition-[width] duration-150"
                     />
                   </div>
@@ -721,14 +743,14 @@ export function CellMembraneLab({
                   <div className="text-[11px] font-mono text-[#475569]">Water Flux J_w</div>
                   <div className="text-sm font-mono font-bold tabular-nums text-[#0369A1]">
                     {snapshot.netWaterFluxPerSec >= 0 ? '+' : ''}
-                    {snapshot.netWaterFluxPerSec.toFixed(3)} /s
+                    {snapshot.netWaterFluxPerSec.toFixed(3)} V₀/s
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-white border border-[#E6EBF2]">
                   <div className="text-[11px] font-mono text-[#475569]">Solute Flux J_s</div>
                   <div className="text-sm font-mono font-bold tabular-nums text-[#B45309]">
                     {snapshot.netLargeSoluteFluxPerSec >= 0 ? '+' : ''}
-                    {snapshot.netLargeSoluteFluxPerSec.toFixed(3)} /s
+                    {snapshot.netLargeSoluteFluxPerSec.toFixed(3)} %·V₀/s
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-white border border-[#E6EBF2]">
@@ -739,9 +761,13 @@ export function CellMembraneLab({
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-white border border-[#E6EBF2]">
-                  <div className="text-[11px] font-mono text-[#475569]">Equilibrium</div>
+                  <div className="text-[11px] font-mono text-[#475569]">Status</div>
                   <div className="text-sm font-mono font-bold text-[#0F766E]">
-                    {snapshot.isAtDynamicEquilibrium ? 'Dynamic Eq.' : 'Active Flux'}
+                    {snapshot.isAtDynamicEquilibrium
+                      ? 'Dynamic Eq.'
+                      : snapshot.volumeLimitReached !== 'none'
+                        ? 'Model Cap'
+                        : 'Active Flux'}
                   </div>
                 </div>
               </div>
@@ -749,7 +775,7 @@ export function CellMembraneLab({
               <div className="p-3.5 rounded-lg bg-white border border-[#E6EBF2] space-y-1.5 text-xs font-mono text-[#17243B]">
                 <div>
                   <span className="text-[#475569]">Osmotic gradient: </span>
-                  σ · (C_in − C_out) = {(1 - params.largeSolutePermeability).toFixed(2)} × (
+                  σ · (C_in − C_out) = {snapshot.reflectionSigma.toFixed(2)} × (
                   {snapshot.insideSolutePct.toFixed(2)} − {snapshot.outsideSolutePct.toFixed(2)}) ={' '}
                   <strong>{snapshot.effectiveOsmoticGradientPct.toFixed(2)}%</strong>
                 </div>
@@ -785,7 +811,7 @@ export function CellMembraneLab({
                   : 'Water Availability & External Solution'}
               </span>
               <span className="text-xs font-mono tabular-nums text-[#0369A1] font-semibold">
-                Free Water: {snapshot.outsideFreeWaterPct.toFixed(0)}%
+                Water: {snapshot.outsideFreeWaterPct.toFixed(1)}%
               </span>
             </div>
 
@@ -830,8 +856,8 @@ export function CellMembraneLab({
               id="cell-outside-solute"
               label={
                 activeTier === 'explorer'
-                  ? 'Crowding Outside Cell (Salt / Sugar)'
-                  : 'Outside Solute Concentration (C_out)'
+                  ? 'Set Outside Crowding (Salt / Sugar)'
+                  : 'Set Outside Solute Concentration (C_out)'
               }
               value={params.initialOutsideSolutePct}
               min={MIN_SOLUTE_PCT}
@@ -842,9 +868,14 @@ export function CellMembraneLab({
               minLabel="0.0% (Pure Water)"
               maxLabel="10.0% (Very Salty)"
               helperText={
-                activeTier === 'innovator'
-                  ? `${(params.initialOutsideSolutePct * 50).toFixed(0)} mOsm/L`
-                  : undefined
+                simState.elapsedSec > 0.05 &&
+                Math.abs(snapshot.outsideSolutePct - params.initialOutsideSolutePct) > 0.15
+                  ? activeTier === 'innovator'
+                    ? `Live: ${snapshot.outsideSolutePct.toFixed(1)}% (${snapshot.outsideOsmolarityMOsm.toFixed(0)} mOsm/L)`
+                    : `Live now: ${snapshot.outsideSolutePct.toFixed(1)}%`
+                  : activeTier === 'innovator'
+                    ? `${(params.initialOutsideSolutePct * MOSM_PER_PCT).toFixed(0)} mOsm/L`
+                    : undefined
               }
               onChange={(val) =>
                 handleSoluteChange({
@@ -861,8 +892,8 @@ export function CellMembraneLab({
               id="cell-inside-solute"
               label={
                 activeTier === 'explorer'
-                  ? 'Crowding Inside Cell'
-                  : 'Inside Solute Concentration (C_in)'
+                  ? 'Set Inside Crowding'
+                  : 'Set Inside Solute Concentration (C_in)'
               }
               value={params.initialInsideSolutePct}
               min={MIN_SOLUTE_PCT}
@@ -873,9 +904,14 @@ export function CellMembraneLab({
               minLabel="0.0% (Empty)"
               maxLabel="10.0% (Very Crowded)"
               helperText={
-                activeTier === 'innovator'
-                  ? `${(params.initialInsideSolutePct * 50).toFixed(0)} mOsm/L`
-                  : undefined
+                simState.elapsedSec > 0.05 &&
+                Math.abs(snapshot.insideSolutePct - params.initialInsideSolutePct) > 0.15
+                  ? activeTier === 'innovator'
+                    ? `Live: ${snapshot.insideSolutePct.toFixed(1)}% (${snapshot.insideOsmolarityMOsm.toFixed(0)} mOsm/L)`
+                    : `Live now: ${snapshot.insideSolutePct.toFixed(1)}%`
+                  : activeTier === 'innovator'
+                    ? `${(params.initialInsideSolutePct * MOSM_PER_PCT).toFixed(0)} mOsm/L`
+                    : undefined
               }
               onChange={(val) =>
                 handleSoluteChange({initialInsideSolutePct: val})
@@ -996,8 +1032,9 @@ export function CellMembraneLab({
           <button
             type="button"
             aria-expanded={showChallengeHint}
+            aria-controls="cell-membrane-hint-panel"
             onClick={() => setShowChallengeHint((prev) => !prev)}
-            className="min-h-[36px] px-2.5 py-1 rounded-md text-xs font-semibold text-[#315BE8] hover:text-[#2548C9] hover:bg-[#EEF3FF] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
+            className="min-h-[40px] px-2.5 py-1 rounded-md text-xs font-semibold text-[#315BE8] hover:text-[#2548C9] hover:bg-[#EEF3FF] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
           >
             {showChallengeHint ? 'Hide Hint' : 'Need a Hint?'}
           </button>
@@ -1008,7 +1045,10 @@ export function CellMembraneLab({
         </p>
 
         {showChallengeHint && (
-          <p className="text-xs text-[#475569] bg-[#F6F9FF] border border-[#E6EBF2] rounded-lg p-3">
+          <p
+            id="cell-membrane-hint-panel"
+            className="text-xs text-[#475569] bg-[#F6F9FF] border border-[#E6EBF2] rounded-lg p-3"
+          >
             <strong className="text-[#17243B]">Hint: </strong>
             {tierGuide.challenge.hint}
           </p>
@@ -1066,6 +1106,7 @@ export function CellMembraneLab({
         <button
           type="button"
           aria-expanded={showAssumptions}
+          aria-controls="cell-membrane-assumptions-panel"
           onClick={() => setShowAssumptions((prev) => !prev)}
           className="w-full min-h-[48px] px-5 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#EEF3FF]/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#315BE8]"
         >
@@ -1081,7 +1122,10 @@ export function CellMembraneLab({
         </button>
 
         {showAssumptions && (
-          <div className="px-5 pb-5 pt-2 border-t border-[#E6EBF2] grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div
+            id="cell-membrane-assumptions-panel"
+            className="px-5 pb-5 pt-2 border-t border-[#E6EBF2] grid grid-cols-1 md:grid-cols-2 gap-4"
+          >
             {BIOLOGY_MODEL_ASSUMPTIONS.map((item) => (
               <div
                 key={item.title}

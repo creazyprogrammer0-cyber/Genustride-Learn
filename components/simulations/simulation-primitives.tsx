@@ -106,6 +106,7 @@ export function SimulationLevelTabs({
             id={`${idPrefix}-tab-${group.id}`}
             type="button"
             role="tab"
+            tabIndex={isActive ? 0 : -1}
             aria-selected={isActive}
             aria-controls={panelId}
             onClick={() => onChangeTier(group.id)}
@@ -309,6 +310,7 @@ export interface SimulationPredictionCardProps {
   options: readonly SimulationPredictionOption[];
   selectedOptionId: string | null;
   onSelectOption: (optionId: string) => void;
+  subtitle?: string;
 }
 
 export function SimulationPredictionCard({
@@ -316,6 +318,7 @@ export function SimulationPredictionCard({
   options,
   selectedOptionId,
   onSelectOption,
+  subtitle = 'Pick your prediction, then test it on the ramp',
 }: SimulationPredictionCardProps) {
   const selectedOption = options.find((opt) => opt.id === selectedOptionId);
 
@@ -325,9 +328,7 @@ export function SimulationPredictionCard({
         <div className="text-xs font-semibold text-[#315BE8]">
           Step 1 · Predict Before Testing
         </div>
-        <div className="text-xs text-[#475569]">
-          Pick your prediction, then test it on the ramp
-        </div>
+        <div className="text-xs text-[#475569]">{subtitle}</div>
       </div>
 
       <p className="text-sm font-semibold text-[#17243B] leading-relaxed">

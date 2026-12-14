@@ -292,7 +292,7 @@ export const CELL_MEMBRANE_TIER_GUIDES: Record<
       {
         id: 'bio-disc-kc-2',
         question:
-          'A red blood cell (3.0% internal solute) is placed into a beaker of nearly pure fresh water (0.5% solute). What tonicity is the beaker, and what happens?',
+          'An animal cell in our model (3.0% internal solute) is placed into a beaker of nearly pure fresh water (0.5% solute). What tonicity is the beaker, and what happens?',
         options: [
           {
             id: 'a',
@@ -491,6 +491,45 @@ export function generateCellMembraneExplanation(
     };
   }
 
+  // 1B. Educational volume cap reached while an osmotic gradient still persists
+  if (snapshot.volumeLimitReached === 'max') {
+    if (tier === 'explorer') {
+      return {
+        headline: 'Full size reached (142% model limit) — outside is still fresher!',
+        body: `The cell has swelled to the maximum size allowed in this safe learning model (142%). Inside (${snapshot.insideSolutePct.toFixed(1)}%) is still more crowded than outside (${snapshot.outsideSolutePct.toFixed(1)}%)—in real life, an animal cell without a cell wall could burst in pure fresh water!`,
+      };
+    }
+    if (tier === 'discoverer') {
+      return {
+        headline: 'Educational Max Volume Reached (142%) — Still Hypotonic Outside',
+        body: `Inside (${snapshot.insideSolutePct.toFixed(1)}%) remains more concentrated than outside (${snapshot.outsideSolutePct.toFixed(1)}%), so the solution is still hypotonic—not isotonic. This simulation caps swelling at 142% for safe reversible exploration; real animal cells can lyse without a wall.`,
+      };
+    }
+    return {
+      headline: `Model volume cap (142% V₀) reached — osmotic gradient still active (ΔC_osm = +${snapshot.effectiveOsmoticGradientPct.toFixed(2)}%)`,
+      body: `Because C_in (${snapshot.insideSolutePct.toFixed(2)}%) > C_out (${snapshot.outsideSolutePct.toFixed(2)}%), true isotonic equilibrium has not been reached; net volume expansion is halted by the educational elastic bound (1.42 V₀) rather than osmotic equalization.`,
+    };
+  }
+
+  if (snapshot.volumeLimitReached === 'min') {
+    if (tier === 'explorer') {
+      return {
+        headline: 'Smallest size reached (58% model limit) — outside is still very crowded!',
+        body: `The cell has shrunk down to the smallest size allowed in this safe learning model (58%). Outside (${snapshot.outsideSolutePct.toFixed(1)}%) is still more crowded than inside (${snapshot.insideSolutePct.toFixed(1)}%), so water stays pulled outward unless you make the outside water fresher.`,
+      };
+    }
+    if (tier === 'discoverer') {
+      return {
+        headline: 'Educational Min Volume Reached (58%) — Still Hypertonic Outside',
+        body: `Outside (${snapshot.outsideSolutePct.toFixed(1)}%) remains more concentrated than inside (${snapshot.insideSolutePct.toFixed(1)}%), so the bath is still hypertonic—not isotonic. This model bounds shrinkage at 58% so you can add fresher water and watch recovery.`,
+      };
+    }
+    return {
+      headline: `Model volume floor (58% V₀) reached — osmotic gradient still active (ΔC_osm = ${snapshot.effectiveOsmoticGradientPct.toFixed(2)}%)`,
+      body: `Because C_out (${snapshot.outsideSolutePct.toFixed(2)}%) > C_in (${snapshot.insideSolutePct.toFixed(2)}%), true isotonic equilibrium has not been reached; further volume contraction is bounded by the educational model constraint (0.58 V₀).`,
+    };
+  }
+
   // 2. Porous membrane where large solutes are actively diffusing across
   if (
     params.largeSolutePermeability > 0.05 &&
@@ -510,8 +549,8 @@ export function generateCellMembraneExplanation(
       };
     }
     return {
-      headline: `Passive solute diffusion (P_s = ${params.largeSolutePermeability.toFixed(2)}, σ = ${(1 - params.largeSolutePermeability).toFixed(2)})`,
-      body: `Solutes diffuse ${dir} the cell down ΔC = ${Math.abs(snapshot.soluteConcentrationGradientPct).toFixed(2)}% (J_s = ${snapshot.netLargeSoluteFluxPerSec.toFixed(3)} /s), lowering the reflection coefficient σ and moderating osmotic volume change.`,
+      headline: `Passive solute diffusion (P_s = ${params.largeSolutePermeability.toFixed(2)}, σ = ${snapshot.reflectionSigma.toFixed(2)})`,
+      body: `Solutes diffuse ${dir} the cell down ΔC = ${Math.abs(snapshot.soluteConcentrationGradientPct).toFixed(2)}% (J_s = ${snapshot.netLargeSoluteFluxPerSec.toFixed(3)} %·V₀/s), lowering the reflection coefficient σ and moderating osmotic volume change.`,
     };
   }
 
@@ -532,12 +571,12 @@ export function generateCellMembraneExplanation(
     if (tier === 'discoverer') {
       return {
         headline: 'Hypotonic Exterior — Net Osmosis Into the Cell',
-        body: `Outside solute (${snapshot.outsideSolutePct.toFixed(1)}%) is lower than inside (${snapshot.insideSolutePct.toFixed(1)}%), meaning more free water sits outside. Water crosses inward by osmosis, swelling the cell toward equilibrium.${smallNote}`,
+        body: `Outside solute (${snapshot.outsideSolutePct.toFixed(1)}%) is lower than inside (${snapshot.insideSolutePct.toFixed(1)}%), meaning more free water sits outside (${snapshot.outsideFreeWaterPct.toFixed(1)}% vs. ${snapshot.insideFreeWaterPct.toFixed(1)}%). Water crosses inward by osmosis, swelling the cell toward equilibrium.${smallNote}`,
       };
     }
     return {
       headline: `Hypotonic osmosis: C_out (${snapshot.outsideSolutePct.toFixed(1)}%) < C_in (${snapshot.insideSolutePct.toFixed(1)}%) → Net Water Inflow`,
-      body: `An inward osmotic gradient (ΔC_osm = +${snapshot.effectiveOsmoticGradientPct.toFixed(2)}%, P_w = ${params.waterPermeability.toFixed(2)}) drives net water influx (J_w = +${snapshot.netWaterFluxPerSec.toFixed(3)} vol/s), expanding cell volume to ${(state.cellVolumeRatio * 100).toFixed(0)}% and diluting intracellular osmolarity.${smallNote}`,
+      body: `An inward osmotic gradient (ΔC_osm = +${snapshot.effectiveOsmoticGradientPct.toFixed(2)}%, P_w = ${params.waterPermeability.toFixed(2)}) drives net water influx (J_w = +${snapshot.netWaterFluxPerSec.toFixed(3)} V₀/s), expanding cell volume to ${(state.cellVolumeRatio * 100).toFixed(0)}% and diluting intracellular osmolarity.${smallNote}`,
     };
   }
 
@@ -563,7 +602,7 @@ export function generateCellMembraneExplanation(
     }
     return {
       headline: `Hypertonic osmosis: C_out (${snapshot.outsideSolutePct.toFixed(1)}%) > C_in (${snapshot.insideSolutePct.toFixed(1)}%) → Net Water Efflux`,
-      body: `With blocked solutes (σ = ${(1 - params.largeSolutePermeability).toFixed(2)}), an outward osmotic gradient (ΔC_osm = ${snapshot.effectiveOsmoticGradientPct.toFixed(2)}%) drives water efflux (J_w = ${snapshot.netWaterFluxPerSec.toFixed(3)} vol/s), contracting cell volume to ${(state.cellVolumeRatio * 100).toFixed(0)}%.${smallNote}`,
+      body: `With blocked solutes (σ = ${snapshot.reflectionSigma.toFixed(2)}), an outward osmotic gradient (ΔC_osm = ${snapshot.effectiveOsmoticGradientPct.toFixed(2)}%) drives water efflux (J_w = ${snapshot.netWaterFluxPerSec.toFixed(3)} V₀/s), contracting cell volume to ${(state.cellVolumeRatio * 100).toFixed(0)}%.${smallNote}`,
     };
   }
 
