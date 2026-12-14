@@ -35,6 +35,7 @@ import {getResourceArticleBySlug} from '@/lib/resources-data';
 import {ForceRampLab} from '@/components/simulations/force-ramp-lab';
 import {CellMembraneLab} from '@/components/simulations/cell-membrane-lab';
 import {StatesOfMatterLab} from '@/components/simulations/states-of-matter-lab';
+import {FunctionPatternLab} from '@/components/simulations/function-pattern-lab';
 
 export interface SubjectPageTemplateProps {
   subject: SubjectPageContent;
@@ -1062,6 +1063,28 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
               />
 
               <StatesOfMatterLab initialTier={activeTier} />
+            </div>
+          </section>
+        )}
+
+        {/* =====================================================================
+            4E. INTERACTIVE MATHEMATICS LAB — FUNCTION & PATTERN EXPLORER (Mathematics Only)
+           ===================================================================== */}
+        {subject.slug === 'mathematics' && (
+          <section
+            id="function-pattern-lab"
+            className="py-16 sm:py-24 bg-[#FAF9F6] border-b border-[#E6EBF2]"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+              <SectionHeading
+                index="LAB"
+                kicker="Interactive Mathematics Simulation"
+                kickerTone="primary"
+                title="Explore Functions, Number Patterns, Tables & Graphs Live"
+                description="Connect inputs, mathematical rules, synchronized tables, ordered pairs, and coordinate graphs — from concrete pattern machines to slope–intercept linear modeling (y = mx + b) across Explorer, Discoverer, and Innovator levels."
+              />
+
+              <FunctionPatternLab initialTier={activeTier} />
             </div>
           </section>
         )}

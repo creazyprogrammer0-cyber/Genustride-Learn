@@ -136,7 +136,7 @@ export const TOPIC_AGE_PROFILES: readonly TopicAgeProfile[] = [
   {
     topicId: 'algebra',
     disciplineSlug: 'mathematics',
-    applicableAgeGroups: ['discoverer', 'innovator'],
+    applicableAgeGroups: ['explorer', 'discoverer', 'innovator'],
     primaryAgeGroup: 'discoverer',
     prerequisites: [
       {
@@ -890,8 +890,141 @@ export const CURRICULUM_TOPIC_SCAFFOLDS: readonly CurriculumTopicScaffold[] = [
   },
 
   // ===========================================================================
-  // 2. MATHEMATICS — Representative Topics (Geometry & Statistics)
+  // 2. MATHEMATICS — Representative Topics (Algebra, Geometry & Statistics)
   // ===========================================================================
+  {
+    topicId: 'algebra',
+    disciplineSlug: 'mathematics',
+    title: 'Algebra, Equations & Functions',
+    description:
+      'How mathematical rules transform inputs into predictable outputs across visual pattern machines, tables, ordered pairs, and linear graphs y = mx + b.',
+    applicableAgeGroups: ['explorer', 'discoverer', 'innovator'],
+    primaryAgeGroup: 'discoverer',
+    prerequisites: [
+      {
+        label: 'Arithmetic, Ratios & Patterns',
+        disciplineSlug: 'mathematics',
+        topicId: 'arithmetic',
+        note: 'Confidence with arithmetic operations and ratios enables symbolic unknowns and linear functions.',
+      },
+    ],
+    coreConcepts: [
+      'Input–output pattern rules and what stays constant vs. what changes',
+      'Synchronized input–output tables and ordered pairs (x, y)',
+      'Proportional relationships passing through (0, 0) vs. vertically shifted non-proportional lines',
+      'Slope–intercept form y = mx + b, rate of change (rise/run), and axis intercepts',
+    ],
+    crossDisciplineConnections: [
+      {
+        disciplineSlug: 'physics',
+        connection: 'Constant-speed motion (d = vt + d₀) and Hooke’s Law (F = kx) are direct physical linear functions.',
+      },
+      {
+        disciplineSlug: 'technology',
+        connection: 'Software functions take typed inputs and apply deterministic rules to compute predictable outputs.',
+      },
+    ],
+    tiers: {
+      explorer: {
+        ageGroup: 'explorer',
+        learningObjective:
+          'Use a pattern rule machine (like "Add 2" or "Multiply by 2") to predict outputs and spot steady step jumps in a number table.',
+        explanation:
+          'Imagine dropping a stack of blocks into a trusty pattern machine. If the machine’s rule is "Add 2", dropping in 3 blocks always gives 5 blocks, and dropping in 4 blocks always gives 6 blocks. Even before using letters in algebra, spotting what stays the same inside a rule lets you predict the very next output with total confidence.',
+        keyConceptTakeaway:
+          'A mathematical rule applies the exact same step to every input, creating a steady, predictable pattern of outputs.',
+        keyTerms: [
+          {term: 'Input', meaning: 'The starting number you drop into a pattern machine.'},
+          {term: 'Pattern Rule', meaning: 'The fixed action—such as "Add 2" or "Multiply by 2"—that transforms every input.'},
+          {term: 'Output', meaning: 'The result that comes out after applying the rule to the input.'},
+        ],
+        practicalActivity: {
+          title: 'Test a Rule Machine in the Function & Pattern Explorer',
+          duration: '10 mins',
+          summary:
+            'Open the Function & Pattern Explorer below in Explorer (8–10) mode, test "Add 2" and "Multiply by 2" for inputs 1–5, and predict the output for input 6 before revealing the result.',
+        },
+        knowledgeCheck: {
+          prompt:
+            'A number machine uses the rule "Multiply by 3". If you drop in 4 blocks, how many blocks come out?',
+          answerExplanation:
+            '12 blocks — because 3 equal groups of 4 blocks always make 12 blocks.',
+        },
+      },
+      discoverer: {
+        ageGroup: 'discoverer',
+        learningObjective:
+          'Connect multiplication-and-addition rules, editable input–output tables, ordered pairs (x, y), and proportional vs. non-proportional coordinate graphs.',
+        explanation:
+          'Every pair of numbers in an input–output table can be written as an ordered pair (x, y) and plotted on a coordinate grid. When a rule only multiplies the input (like Output = 2 × Input), the ratio y ÷ x stays constant and the line passes straight through the origin (0, 0). Adding a starting offset (like +1) lifts every point upward so the relationship is still linear, but no longer proportional.',
+        keyConceptTakeaway:
+          'Changing the multiplier tilts the line of plotted points; changing the starting offset shifts the entire line up or down.',
+        keyTerms: [
+          {term: 'Ordered Pair (x, y)', meaning: 'A matched input x and output y locating one exact point on the coordinate grid.'},
+          {term: 'Proportional Relationship', meaning: 'A linear rule with zero starting offset that passes through (0, 0) and keeps y ÷ x constant.'},
+          {term: 'Starting Offset', meaning: 'The output value when Input = 0, which determines where the line crosses the vertical y-axis.'},
+        ],
+        practicalActivity: {
+          title: 'Compare Proportional vs. Shifted Lines Live',
+          duration: '15 mins',
+          summary:
+            'Switch the Function & Pattern Explorer below to Discoverer (11–13) mode, compare y ÷ x for Output = 2 × Input + 1 versus Output = 2 × Input, and build a proportional rule passing through (0, 0) and (3, 6).',
+        },
+        knowledgeCheck: {
+          prompt:
+            'Does the rule Output = 3 × Input + 2 represent a proportional relationship? Explain using (0, 0).',
+          answerExplanation:
+            'No — when Input = 0, Output = 2, so the graph crosses (0, 2) instead of the origin (0, 0) and y ÷ x is not constant.',
+        },
+      },
+      innovator: {
+        ageGroup: 'innovator',
+        learningObjective:
+          'Analyze linear functions in slope–intercept form y = mx + b across equations, Δy / Δx tables, rise/run geometry, axis intercepts, and real-world rate models.',
+        explanation:
+          'In slope–intercept form y = mx + b, two parameters completely define any non-vertical line in the Cartesian plane. The slope m = Δy / Δx encodes both steepness and direction (positive rising, negative falling, zero horizontal), while the y-intercept b anchors the line at (0, b). Together they unify algebraic equations, tabular first differences, geometric rise/run triangles, and real-world constant-rate systems.',
+        keyConceptTakeaway:
+          'In y = mx + b, slope m pivots the line’s constant rate of change around (0, b), while intercept b translates the entire line vertically without changing its slope.',
+        keyTerms: [
+          {term: 'Slope (m)', meaning: 'The constant rate of change Δy / Δx (rise over run) between any two points on a linear function.'},
+          {term: 'y-Intercept (b)', meaning: 'The y-coordinate where the graph crosses the y-axis at x = 0, written as (0, b).'},
+          {term: 'x-Intercept', meaning: 'The point (−b / m, 0) where a non-horizontal line crosses the x-axis (where y = 0).'},
+        ],
+        practicalActivity: {
+          title: 'Model Slopes, Intercepts & Real-World Linear Rates',
+          duration: '20 mins',
+          summary:
+            'Open the Function & Pattern Explorer below in Innovator (14–16) mode with Slope Triangle and Axis Intercepts enabled, vary m and b against a reference line, and match a declining linear model through (0, 6) and (4, 0).',
+        },
+        knowledgeCheck: {
+          prompt:
+            'A linear function crosses (0, 6) and (4, 0). What are its slope m and slope–intercept equation?',
+          answerExplanation:
+            'Slope m = (0 − 6) / (4 − 0) = −1.5, and b = 6, giving y = −1.5x + 6.',
+        },
+      },
+    },
+    relatedProjectSlugs: ['explore-mathematical-patterns-in-nature'],
+    relatedResourceSlugs: ['how-to-read-any-equation-like-a-sentence'],
+    interactiveActivitySlots: [
+      {
+        id: 'slot-math-function-pattern-explorer',
+        title: 'Function & Pattern Explorer',
+        activityType: 'mathematical-exploration',
+        targetAgeGroups: ['explorer', 'discoverer', 'innovator'],
+        status: 'available',
+        existingHref: '/learn/mathematics#function-pattern-lab',
+        summary:
+          'Connect input–output number machines, editable tables, ordered pairs, proportional vs. non-proportional graphs, and linear functions y = mx + b live.',
+        interactiveVariables: [
+          'Input Value (x)',
+          'Pattern Rule / Slope (m)',
+          'Starting Offset / y-Intercept (b)',
+          'Editable Table Inputs & Slope Triangle',
+        ],
+      },
+    ],
+  },
   {
     topicId: 'geometry',
     disciplineSlug: 'mathematics',
