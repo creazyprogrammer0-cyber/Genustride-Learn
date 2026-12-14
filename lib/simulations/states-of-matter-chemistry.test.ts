@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  LIQUID_SURFACE_Y,
   LOW_PRESSURE_CURVE_SPEC,
   MOLECULE_COUNT,
   MOLECULE_RADIUS_PX,
@@ -200,10 +201,33 @@ test('5. Cooling from gas -> condensation -> liquid -> freezing -> solid', () =>
   assert.ok(finalSnap.temperatureC < 0);
 });
 
-test('6. Low-pressure regime: sublimation (solid -> gas) & deposition (gas -> solid) with Hess Law L_sub = L_f + L_v', () => {
-  assert.equal(
-    LOW_PRESSURE_CURVE_SPEC.latentSublimationKJ,
-    STANDARD_CURVE_SPEC.latentFusionKJ + STANDARD_CURVE_SPEC.latentVaporizationKJ
+test('6. Low-pressure regime: Kirchhoff enthalpy consistency, calibrated P_vap(-10 °C) = P_ext, sublimation & deposition', () => {
+  // Kirchhoff's Law: L_sub(T_sub) = L_f(T_m) + L_v(T_b) + (T_m - T_sub)(C_s - C_g) + (T_b - T_m)(C_l - C_g)
+  const expectedKirchhoffLsub =
+    STANDARD_CURVE_SPEC.latentFusionKJ +
+    STANDARD_CURVE_SPEC.latentVaporizationKJ +
+    (STANDARD_CURVE_SPEC.meltTempC - LOW_PRESSURE_CURVE_SPEC.sublimationTempC) *
+      (STANDARD_CURVE_SPEC.cSolid - STANDARD_CURVE_SPEC.cGas) +
+    (STANDARD_CURVE_SPEC.boilTempC - STANDARD_CURVE_SPEC.meltTempC) *
+      (STANDARD_CURVE_SPEC.cLiquid - STANDARD_CURVE_SPEC.cGas);
+
+  assert.ok(
+    Math.abs(LOW_PRESSURE_CURVE_SPEC.latentSublimationKJ - expectedKirchhoffLsub) < 1e-6,
+    `Expected Kirchhoff-consistent L_sub=${expectedKirchhoffLsub}, got ${LOW_PRESSURE_CURVE_SPEC.latentSublimationKJ}`
+  );
+  // Path-independent total enthalpy from -40 °C solid to +140 °C gas across both regimes
+  assert.ok(
+    Math.abs(LOW_PRESSURE_CURVE_SPEC.eMax - STANDARD_CURVE_SPEC.eMax) < 1e-6,
+    `Expected equal total enthalpy eMax across regimes (${STANDARD_CURVE_SPEC.eMax} vs ${LOW_PRESSURE_CURVE_SPEC.eMax})`
+  );
+  // Vapor-pressure consistency: modeled P_vap at -10 °C matches low-pressure P_ext (0.0026 atm < 0.0060 atm triple point)
+  assert.ok(
+    Math.abs(computeVaporPressureAtm(-10) - LOW_PRESSURE_CURVE_SPEC.externalPressureAtm) < 1e-6,
+    'Modeled vapor pressure at -10 °C must match low-pressure external pressure'
+  );
+  assert.ok(
+    Math.abs(computeVaporPressureAtm(0) - 0.006) < 1e-6,
+    'Modeled triple-point vapor pressure at 0 °C must be 0.0060 atm'
   );
 
   const subParams: StatesOfMatterParams = {
@@ -215,10 +239,13 @@ test('6. Low-pressure regime: sublimation (solid -> gas) & deposition (gas -> so
   };
   let st = createInitialStatesOfMatterState(subParams);
   let sawSublimating = false;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 24; i++) {
     st = stepStatesOfMatterState(subParams, st, 0.5);
     const snap = computeStatesOfMatterSnapshot(subParams, st);
     assert.equal(snap.liquidFraction, 0, 'Liquid phase must remain absent below triple-point pressure');
+    assert.ok(
+      Math.abs(snap.sensibleEnergyKJ + snap.latentPotentialKJ - snap.thermalEnergyKJ) < 1e-9
+    );
     if (snap.transitionProcess === 'sublimating') {
       sawSublimating = true;
       assert.ok(Math.abs(snap.temperatureC - (-10)) < 1e-9);
@@ -230,7 +257,7 @@ test('6. Low-pressure regime: sublimation (solid -> gas) & deposition (gas -> so
   // Reverse via cooling -> deposition
   const depParams: StatesOfMatterParams = {...subParams, thermalMode: 'cool'};
   let sawDepositing = false;
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 28; i++) {
     st = stepStatesOfMatterState(depParams, st, 0.5);
     const snap = computeStatesOfMatterSnapshot(depParams, st);
     if (snap.transitionProcess === 'depositing') sawDepositing = true;
@@ -306,3 +333,139 @@ test('8. Deterministic initial conditions, NaN sanitization, step/reset reproduc
     assert.ok(expl.headline.length > 5 && expl.body.length > 20);
   }
 });
+
+test('9. Kinetic-molecular speed distribution: molecules retain varied speeds rather than collapsing to identical kinetic energy', () => {
+  const gasParams: StatesOfMatterParams = {
+    ...BASE_SOLID,
+    initialState: 'gas',
+    thermalMode: 'hold',
+  };
+  let gasState = createInitialStatesOfMatterState(gasParams, 120);
+  for (let i = 0; i < 10; i++) {
+    gasState = stepStatesOfMatterState(gasParams, gasState, 0.25);
+  }
+  const gasSpeeds = gasState.molecules.map((m) => Math.hypot(m.vx, m.vy));
+  const gasMean = gasSpeeds.reduce((acc, s) => acc + s, 0) / gasSpeeds.length;
+  const gasStd = Math.sqrt(
+    gasSpeeds.reduce((acc, s) => acc + (s - gasMean) * (s - gasMean), 0) / gasSpeeds.length
+  );
+  const gasCV = gasStd / gasMean;
+  assert.ok(
+    gasCV >= 0.18,
+    `Gas speeds should maintain realistic thermal spread (CV=${gasCV.toFixed(3)}, expected >= 0.18)`
+  );
+
+  // Higher temperature gas must have strictly higher ensemble RMS speed than cooler gas
+  let coolGas = createInitialStatesOfMatterState(gasParams, 102);
+  let hotGas = createInitialStatesOfMatterState(gasParams, 138);
+  for (let i = 0; i < 8; i++) {
+    coolGas = stepStatesOfMatterState(gasParams, coolGas, 0.25);
+    hotGas = stepStatesOfMatterState(gasParams, hotGas, 0.25);
+  }
+  const rmsOf = (mols: typeof coolGas.molecules) =>
+    Math.sqrt(mols.reduce((acc, m) => acc + m.vx * m.vx + m.vy * m.vy, 0) / mols.length);
+  assert.ok(
+    rmsOf(hotGas.molecules) > rmsOf(coolGas.molecules) * 1.03,
+    'Hotter gas ensemble RMS speed must exceed cooler gas RMS speed'
+  );
+
+  // Liquid phase also retains varied speeds rather than identical kinetic energy
+  const liqParams: StatesOfMatterParams = {
+    ...BASE_SOLID,
+    initialState: 'liquid',
+    thermalMode: 'hold',
+  };
+  let liqState = createInitialStatesOfMatterState(liqParams, 40);
+  for (let i = 0; i < 10; i++) {
+    liqState = stepStatesOfMatterState(liqParams, liqState, 0.25);
+  }
+  const liqSpeeds = liqState.molecules
+    .filter((m) => m.phaseRole === 'liquid')
+    .map((m) => Math.hypot(m.vx, m.vy));
+  const liqMean = liqSpeeds.reduce((acc, s) => acc + s, 0) / liqSpeeds.length;
+  const liqStd = Math.sqrt(
+    liqSpeeds.reduce((acc, s) => acc + (s - liqMean) * (s - liqMean), 0) / liqSpeeds.length
+  );
+  assert.ok(
+    liqStd / liqMean >= 0.18,
+    `Liquid speeds should maintain varied kinetic energy (CV=${(liqStd / liqMean).toFixed(3)})`
+  );
+});
+
+test('10. Interaction & state-transition QA: mid-run temp jumps, rate changes, curve corner continuity, and post-transition reset', () => {
+  // A. Liquid -> gas via heating & gas -> liquid via cooling
+  const heatLiq: StatesOfMatterParams = {
+    ...BASE_SOLID,
+    initialState: 'liquid',
+    thermalMode: 'heat',
+    heatRateKJPerSec: 4.0,
+    simulationSpeed: 2.0,
+  };
+  let st = createInitialStatesOfMatterState(heatLiq);
+  for (let i = 0; i < 8; i++) st = stepStatesOfMatterState(heatLiq, st, 0.5);
+  assert.equal(computeStatesOfMatterSnapshot(heatLiq, st).dominantPhase, 'gas');
+
+  // Verify curve preserves sharp 100 °C plateau points even with large +0.5s steps at max speed/power
+  const plateauPoints = st.heatingCurve.filter((pt) => Math.abs(pt.temperatureC - 100) < 0.5);
+  assert.ok(
+    plateauPoints.length >= 4,
+    `Expected sharp boiling plateau points in heatingCurve, found ${plateauPoints.length}`
+  );
+
+  // Cool gas -> liquid
+  const coolGas: StatesOfMatterParams = {...heatLiq, thermalMode: 'cool', heatRateKJPerSec: 2.5, simulationSpeed: 1.0};
+  for (let i = 0; i < 18; i++) st = stepStatesOfMatterState(coolGas, st, 0.5);
+  assert.equal(computeStatesOfMatterSnapshot(coolGas, st).dominantPhase, 'liquid');
+
+  // B. Mid-run temperature slider jump from mid-melting plateau to 80 °C must NOT draw a shortcut across plateau
+  const solidHeat: StatesOfMatterParams = {...BASE_SOLID, initialState: 'solid', thermalMode: 'heat', heatRateKJPerSec: 2.0};
+  let meltingSt = createInitialStatesOfMatterState(solidHeat);
+  for (let i = 0; i < 6; i++) meltingSt = stepStatesOfMatterState(solidHeat, meltingSt, 0.5);
+  const midMeltSnap = computeStatesOfMatterSnapshot(solidHeat, meltingSt);
+  assert.ok(midMeltSnap.isOnPhasePlateau, 'Expected state to be on 0 °C melting plateau');
+  const jumpedFromPlateau = setStatesOfMatterTemperature(solidHeat, meltingSt, 80);
+  assert.equal(
+    jumpedFromPlateau.heatingCurve.length,
+    1,
+    'Jumping off a phase plateau via slider must restart the curve rather than drawing a false diagonal shortcut'
+  );
+
+  // C. Same-phase temperature jump repositions newly evaporated vapor to headspace & condensed liquid to pool
+  const liqHold: StatesOfMatterParams = {...BASE_SOLID, initialState: 'liquid', thermalMode: 'hold'};
+  let warmRun = createInitialStatesOfMatterState(liqHold, 20);
+  warmRun = stepStatesOfMatterState(liqHold, warmRun, 0.5);
+  const jumpedHot = setStatesOfMatterTemperature(liqHold, warmRun, 95);
+  const hotVapor = jumpedHot.molecules.filter((m) => m.phaseRole === 'gas');
+  assert.ok(hotVapor.length >= 5);
+  for (const v of hotVapor) {
+    assert.ok(
+      v.y < LIQUID_SURFACE_Y,
+      `Newly evaporated vapor molecule must be positioned in headspace (y=${v.y.toFixed(1)})`
+    );
+  }
+  const jumpedCool = setStatesOfMatterTemperature(liqHold, jumpedHot, 5);
+  const coolLiq = jumpedCool.molecules.filter((m) => m.phaseRole === 'liquid');
+  for (const l of coolLiq) {
+    assert.ok(
+      l.y >= LIQUID_SURFACE_Y,
+      `Newly condensed liquid molecule must be positioned in liquid pool (y=${l.y.toFixed(1)})`
+    );
+  }
+
+  // D. Changing heat rate mid-run changes energy transfer rate proportionally
+  const lowRate: StatesOfMatterParams = {...BASE_SOLID, initialState: 'liquid', thermalMode: 'heat', heatRateKJPerSec: 1.0};
+  const highRate: StatesOfMatterParams = {...lowRate, heatRateKJPerSec: 3.5};
+  const base = createInitialStatesOfMatterState(lowRate, 20);
+  const afterLow = stepStatesOfMatterState(lowRate, base, 1.0);
+  const afterHigh = stepStatesOfMatterState(highRate, base, 1.0);
+  assert.ok(Math.abs((afterLow.thermalEnergyKJ - base.thermalEnergyKJ) - 1.0) < 1e-9);
+  assert.ok(Math.abs((afterHigh.thermalEnergyKJ - base.thermalEnergyKJ) - 3.5) < 1e-9);
+
+  // E. Resetting after completed transition restores deterministic initial state
+  const freshReset = createInitialStatesOfMatterState(BASE_SOLID);
+  assert.equal(freshReset.elapsedSec, 0);
+  assert.equal(freshReset.cumulativeEnergyAddedKJ, 0);
+  assert.equal(freshReset.heatingCurve.length, 1);
+  assert.equal(computeStatesOfMatterSnapshot(BASE_SOLID, freshReset).dominantPhase, 'solid');
+});
+

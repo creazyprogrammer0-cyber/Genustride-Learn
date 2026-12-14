@@ -1281,7 +1281,7 @@ export const CURRICULUM_TOPIC_SCAFFOLDS: readonly CurriculumTopicScaffold[] = [
           'Thermal Plate (Heat / Hold / Cool)',
           'Temperature (−40 °C to 140 °C)',
           'Heating / Cooling Rate',
-          'External Pressure Regime (1.0 atm vs. 0.004 atm)',
+          'External Pressure Regime (1.0 atm vs. 0.0026 atm)',
         ],
       },
       {

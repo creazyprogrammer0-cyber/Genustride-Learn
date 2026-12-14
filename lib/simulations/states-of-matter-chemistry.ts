@@ -71,7 +71,7 @@ export interface StatesOfMatterSnapshot {
   readonly averageSpacingNm: number; // illustrative mean intermolecular separation (nm)
   readonly intermolecularAttractionIndex: number; // 0.05 (gas) to 1.00 (cold solid)
   readonly vaporPressureAtm: number; // educational vapor pressure curve (reaches 1.0 atm at 100 °C)
-  readonly externalPressureAtm: number; // 1.0 atm standard, 0.004 atm low-pressure sublimation regime
+  readonly externalPressureAtm: number; // 1.0 atm standard, 0.0026 atm low-pressure sublimation regime
   readonly dominantPhase: MatterPhase;
   readonly isOnPhasePlateau: boolean;
   readonly solidFraction: number; // 0..1
@@ -123,14 +123,14 @@ export const KELVIN_OFFSET = 273.15;
 export const GAS_CONSTANT_KJ_PER_MOL_K = 0.008314462618; // R in kJ/(mol·K)
 
 export const MOLECULE_COUNT = 36;
-export const MAX_CURVE_POINTS = 160;
+export const MAX_CURVE_POINTS = 400;
 
 /**
  * Educational piecewise enthalpy-temperature parameters.
  * Preserves authentic physical relationships (L_v > L_f, C_l > C_s ≈ C_g,
- * L_sub = L_f + L_v by Hess's Law, and constant-temperature phase plateaus)
- * while calibrating slopes and plateau widths so learners can observe full
- * solid -> liquid -> gas transitions comfortably within 15–30 seconds.
+ * constant-temperature phase plateaus, and exact Kirchhoff/Hess state-function
+ * enthalpy consistency between standard and low-pressure paths) while scaling
+ * slopes and plateau widths so learners can observe full transitions in 15–30 s.
  */
 export const STANDARD_CURVE_SPEC: ThermodynamicCurveSpec = (() => {
   const minTempC = MIN_TEMP_C;
@@ -143,7 +143,16 @@ export const STANDARD_CURVE_SPEC: ThermodynamicCurveSpec = (() => {
   const cGas = 0.11;
   const latentFusionKJ = 6.0;
   const latentVaporizationKJ = 16.0;
-  const latentSublimationKJ = latentFusionKJ + latentVaporizationKJ; // 22.0 kJ/mol
+  // Kirchhoff's Law: L_sub(T_sub) = L_f(T_m) + L_v(T_b) + (T_m - T_sub)(C_s - C_g) + (T_b - T_m)(C_l - C_g)
+  // Ensures total enthalpy from -40 °C solid to +140 °C gas is path-independent (45.20 kJ/mol).
+  const latentSublimationKJ = Number(
+    (
+      latentFusionKJ +
+      latentVaporizationKJ +
+      (meltTempC - sublimationTempC) * (cSolid - cGas) +
+      (boilTempC - meltTempC) * (cLiquid - cGas)
+    ).toFixed(4)
+  ); // 25.10 kJ/mol
 
   const eMeltStart = (meltTempC - minTempC) * cSolid; // 4.80
   const eMeltEnd = eMeltStart + latentFusionKJ; // 10.80
@@ -178,25 +187,29 @@ export const STANDARD_CURVE_SPEC: ThermodynamicCurveSpec = (() => {
 export const LOW_PRESSURE_CURVE_SPEC: ThermodynamicCurveSpec = (() => {
   const minTempC = MIN_TEMP_C;
   const maxTempC = MAX_TEMP_C;
+  const meltTempC = 0;
+  const boilTempC = 100;
   const sublimationTempC = -10;
   const cSolid = 0.12;
   const cLiquid = 0.14;
   const cGas = 0.11;
   const latentFusionKJ = 6.0;
   const latentVaporizationKJ = 16.0;
-  const latentSublimationKJ = latentFusionKJ + latentVaporizationKJ; // 22.0 kJ/mol
+  // Exact Kirchhoff-consistent sublimation enthalpy at -10 °C: 25.10 kJ/mol
+  const latentSublimationKJ = STANDARD_CURVE_SPEC.latentSublimationKJ;
 
   const eSubStart = (sublimationTempC - minTempC) * cSolid; // 3.60
-  const eSubEnd = eSubStart + latentSublimationKJ; // 25.60
-  const eMax = eSubEnd + (maxTempC - sublimationTempC) * cGas; // 42.10
+  const eSubEnd = eSubStart + latentSublimationKJ; // 28.70
+  const eMax = Number((eSubEnd + (maxTempC - sublimationTempC) * cGas).toFixed(4)); // 45.20 (matches standard path!)
 
   return {
     pressureRegime: 'low-pressure',
-    externalPressureAtm: 0.004,
+    // Calibrated to water-like ice equilibrium vapor pressure at -10 °C (~0.0026 atm < 0.0060 atm triple point)
+    externalPressureAtm: 0.0026,
     minTempC,
     maxTempC,
-    meltTempC: 0,
-    boilTempC: 100,
+    meltTempC,
+    boilTempC,
     sublimationTempC,
     cSolid,
     cLiquid,
@@ -219,29 +232,29 @@ export const CHEMISTRY_MODEL_ASSUMPTIONS: readonly {
   readonly detail: string;
 }[] = [
   {
-    title: 'Educational Thermodynamic Constants vs. Experimental Water Data',
+    title: 'Classroom-Scaled Thermodynamic Constants vs. Experimental Water Data',
     detail:
-      'Uses an idealized water-like polar substance (melting at 0 °C, boiling at 100 °C at 1.0 atm) with scaled classroom constants (L_f = 6.0 kJ/mol, L_v = 16.0 kJ/mol, C_s = 0.12, C_l = 0.14, C_g = 0.11 kJ/mol·K) so learners can observe every slope and plateau in seconds. Real liquid water has L_f = 6.01 kJ/mol, L_v = 40.65 kJ/mol, and molar heat capacity ≈ 0.0753 kJ/mol·K.',
+      'Models an idealized water-like polar substance (melting at 0 °C, boiling at 100 °C at 1.0 atm) with classroom-scaled constants (L_f = 6.0 kJ/mol at 0 °C, L_v = 16.0 kJ/mol at 100 °C, C_s = 0.12, C_l = 0.14, C_g = 0.11 kJ/mol·K) so every slope and plateau completes in seconds. Experimental water has L_f = 6.01 kJ/mol, L_v = 40.65 kJ/mol (at 100 °C), L_sub ≈ 51.06 kJ/mol (near 0 °C), and liquid molar heat capacity ≈ 0.0753 kJ/mol·K.',
   },
   {
-    title: 'Temperature vs. Total Thermal Energy & Constant-Pressure Plateaus',
+    title: 'Enthalpy Conservation, Plateaus & Kirchhoff Reference-Temperature Consistency',
     detail:
-      'Total thermal energy equals sensible energy (temperature rise) plus latent potential energy (intermolecular separation). During an idealized constant-pressure phase change, added energy increases intermolecular potential energy while temperature and average kinetic energy (E_k = 3/2 R T_K) remain constant.',
+      'Total thermal energy strictly equals sensible energy plus latent potential energy. During constant-pressure phase plateaus, temperature and average kinetic energy (E_k = 3/2 R T_K) stay constant while intermolecular potential energy changes. Because C_s, C_l, and C_g differ, the low-pressure sublimation enthalpy at −10 °C follows Kirchhoff’s Law (L_sub = 25.1 kJ/mol) so total enthalpy from −40 °C solid to +140 °C gas (45.2 kJ/mol) is path-independent.',
   },
   {
-    title: 'Evaporation Below Boiling vs. Bulk Boiling',
+    title: 'Simplified Clausius–Clapeyron Vapor Pressure, Evaporation & Boiling',
     detail:
-      'Below 100 °C, faster molecules near the liquid surface can escape into the headspace (surface evaporation) while vapor pressure stays below external pressure (1.0 atm). Bulk boiling occurs throughout the liquid once vapor pressure reaches external pressure (100 °C at 1.0 atm).',
+      'Vapor pressure uses a simplified two-branch Clausius–Clapeyron educational curve anchored at water’s approximate triple point (0 °C, 0.0060 atm), normal boiling point (100 °C, 1.00 atm), and −10 °C ice sublimation point (0.0026 atm)—not a full IAPWS experimental steam table. Below 100 °C, higher-energy surface molecules escape (surface evaporation); bulk boiling throughout the liquid starts when P_vap reaches P_ext.',
   },
   {
-    title: 'Representative 2D Molecules, Not Atomistic Molecular Dynamics',
+    title: 'Representative 2D Molecules with Speed Spread, Not Atomistic MD',
     detail:
-      'The 36 animated molecules keep a constant particle diameter across all states (heating changes speed and spacing, never individual molecule size). Their lattice vibrations, sliding flow, and gas collisions illustrate kinetic-molecular theory rather than solving full quantum or Lennard-Jones molecular dynamics.',
+      'The 36 animated molecules keep a constant diameter across all states (heating changes speed and spacing, never particle size). Individual molecules have a broad spread of speeds around the temperature-controlled RMS speed (illustrating a thermal speed distribution rather than identical speeds), without solving full quantum or Lennard-Jones molecular dynamics.',
   },
   {
-    title: 'Simplified Sublimation & Deposition Regime (Low Pressure)',
+    title: 'Low-Pressure Sublimation & Deposition Regime (0.0026 atm at −10 °C)',
     detail:
-      'Below water’s triple-point pressure (~0.006 atm), the liquid phase is unstable, so solid transitions directly to gas (sublimation) and gas to solid (deposition) across a single latent-heat plateau (L_sub = L_f + L_v = 22.0 kJ/mol by Hess’s Law).',
+      'Below water’s triple-point pressure (~0.0060 atm), no stable liquid phase exists. The low-pressure regime models P_ext = 0.0026 atm (matching the simplified ice vapor-pressure curve at −10 °C, close to real ice’s ~0.00257 atm at −10 °C), so heating drives direct sublimation (solid → gas) and cooling drives deposition (gas → solid).',
   },
 ] as const;
 
@@ -387,16 +400,36 @@ export function getReferenceHeatingCurve(
 }
 
 /**
- * Educational vapor-pressure curve inspired by Clausius–Clapeyron behavior:
- * rises smoothly with liquid temperature and equals 1.00 atm exactly at 100 °C.
+ * Simplified two-branch educational Clausius–Clapeyron vapor-pressure curve:
+ * - Liquid–vapor branch (T >= 0 °C): anchored at triple point (0 °C, 0.0060 atm)
+ *   and normal boiling point (100 °C, 1.000 atm).
+ * - Solid–vapor branch (T < 0 °C): anchored at triple point (0 °C, 0.0060 atm)
+ *   and low-pressure sublimation point (−10 °C, 0.0026 atm, matching real ice's
+ *   ~0.00257 atm within ~1%).
+ * Explicitly an educational approximation rather than an IAPWS steam table.
  */
+const TRIPLE_POINT_PRESSURE_ATM = 0.006;
+const TRIPLE_POINT_TEMP_K = KELVIN_OFFSET; // 273.15 K (0 °C)
+const BOIL_POINT_TEMP_K = 100 + KELVIN_OFFSET; // 373.15 K (100 °C)
+const SUB_POINT_TEMP_K = -10 + KELVIN_OFFSET; // 263.15 K (−10 °C)
+const LIQUID_VAPOR_SLOPE_K =
+  Math.log(1.0 / TRIPLE_POINT_PRESSURE_ATM) /
+  (1 / TRIPLE_POINT_TEMP_K - 1 / BOIL_POINT_TEMP_K); // ~5214.6 K
+const SOLID_VAPOR_SLOPE_K =
+  Math.log(TRIPLE_POINT_PRESSURE_ATM / LOW_PRESSURE_CURVE_SPEC.externalPressureAtm) /
+  (1 / SUB_POINT_TEMP_K - 1 / TRIPLE_POINT_TEMP_K); // ~6003.9 K
+
 export function computeVaporPressureAtm(temperatureC: number): number {
-  const tK = clampFinite(temperatureC, MIN_TEMP_C, MAX_TEMP_C, 25) + KELVIN_OFFSET;
-  const tBoilK = 100 + KELVIN_OFFSET; // 373.15 K
-  // Idealized exponent calibrated to water's approximate vapor pressure curve
-  const exponent = 4890 * (1 / tBoilK - 1 / tK);
-  const p = Math.exp(exponent);
-  return clampFinite(p, 0.0001, 4.0, 0.03);
+  const clampedC = clampFinite(temperatureC, MIN_TEMP_C, MAX_TEMP_C, 25);
+  const tK = clampedC + KELVIN_OFFSET;
+  if (clampedC >= 0) {
+    const p = Math.exp(LIQUID_VAPOR_SLOPE_K * (1 / BOIL_POINT_TEMP_K - 1 / tK));
+    return clampFinite(p, 0.0001, 4.0, 0.03);
+  }
+  const p =
+    TRIPLE_POINT_PRESSURE_ATM *
+    Math.exp(SOLID_VAPOR_SLOPE_K * (1 / TRIPLE_POINT_TEMP_K - 1 / tK));
+  return clampFinite(p, 0.00005, TRIPLE_POINT_PRESSURE_ATM, 0.0026);
 }
 
 /**
@@ -518,21 +551,22 @@ export function computeStatesOfMatterSnapshot(
     }
   }
 
-  // Surface evaporation below boiling point (liquid state at 1.0 atm when T > 15 °C)
+  // Surface evaporation below boiling point (liquid state at 1.0 atm when T > 1 °C)
   const vaporPressureAtm = computeVaporPressureAtm(temperatureC);
   let evaporatingMoleculeCount = 0;
   if (
     params.pressureRegime === 'standard' &&
     !isOnPhasePlateau &&
     liquidFraction > 0.99 &&
-    temperatureC > 15
+    temperatureC > 1 &&
+    vaporPressureAtm < spec.externalPressureAtm - 1e-6
   ) {
-    // Smoothly scales from 1 surface vapor molecule near room temp to 6 near 95 °C
+    // Smoothly scales from 1 surface vapor molecule in cool liquid to 6 near 95 °C
     evaporatingMoleculeCount = Math.min(
       6,
-      Math.max(1, Math.round((temperatureC - 10) / 15))
+      Math.max(1, Math.round((temperatureC + 6) / 16))
     );
-    if (transitionProcess === 'none' && temperatureC >= 20) {
+    if (transitionProcess === 'none') {
       transitionProcess = 'evaporating';
     }
   }
@@ -663,15 +697,20 @@ function createSeededMolecules(
     const role = roles[i];
     const angleRad = rand() * Math.PI * 2;
     const vAngle = rand() * Math.PI * 2;
+    // 2D Rayleigh / Maxwell–Boltzmann-like speed multiplier (~0.42 to ~1.85, RMS ≈ 1.0)
+    // Ensures individual molecules have realistic speed variety rather than identical kinetic energy!
+    const u = Math.max(0.05, Math.min(0.96, rand()));
+    const boltzmannMult = clampFinite(Math.sqrt(-Math.log(1 - u)), 0.42, 1.85, 1.0);
 
     if (role === 'solid') {
       const vibAmp = 1.6 + speedScale * 1.4;
+      const spd = 18 * speedScale * boltzmannMult;
       molecules.push({
         id: i + 1,
         x: anchor.x + (rand() - 0.5) * vibAmp,
         y: anchor.y + (rand() - 0.5) * vibAmp,
-        vx: Math.cos(vAngle) * (18 * speedScale),
-        vy: Math.sin(vAngle) * (18 * speedScale),
+        vx: Math.cos(vAngle) * spd,
+        vy: Math.sin(vAngle) * spd,
         anchorX: anchor.x,
         anchorY: anchor.y,
         angleRad,
@@ -695,7 +734,7 @@ function createSeededMolecules(
         innerBottom,
         anchor.y
       );
-      const spd = (38 + rand() * 24) * speedScale;
+      const spd = 52 * speedScale * boltzmannMult;
       molecules.push({
         id: i + 1,
         x: lx,
@@ -714,7 +753,7 @@ function createSeededMolecules(
         snapshot.liquidFraction > 0.25 ? LIQUID_SURFACE_Y - 14 : innerBottom;
       const gx = innerLeft + rand() * (innerRight - innerLeft);
       const gy = innerTop + rand() * Math.max(30, maxY - innerTop);
-      const spd = (95 + rand() * 55) * speedScale;
+      const spd = 135 * speedScale * boltzmannMult;
       molecules.push({
         id: i + 1,
         x: gx,
@@ -788,10 +827,20 @@ export function setStatesOfMatterTemperature(
 ): StatesOfMatterState {
   const params = sanitizeStatesOfMatterParams(rawParams);
   const prevSnap = computeStatesOfMatterSnapshot(params, state);
+  const preferPhase: MatterPhase =
+    params.pressureRegime === 'low-pressure'
+      ? targetTempC >= LOW_PRESSURE_CURVE_SPEC.sublimationTempC
+        ? 'gas'
+        : 'solid'
+      : targetTempC >= 100
+        ? 'gas'
+        : targetTempC <= 0
+          ? 'solid'
+          : 'liquid';
   const nextEnergy = temperatureToThermalEnergyKJ(
     targetTempC,
     params.pressureRegime,
-    targetTempC >= 100 ? 'gas' : targetTempC <= 0 ? 'solid' : 'liquid'
+    preferPhase
   );
   const deltaE = nextEnergy - state.thermalEnergyKJ;
   const nextBase: StatesOfMatterState = {
@@ -802,9 +851,11 @@ export function setStatesOfMatterTemperature(
   };
   const nextSnap = computeStatesOfMatterSnapshot(params, nextBase);
 
-  // If phase regime jumped significantly (e.g. solid -> gas directly via slider), re-layout cleanly
+  // If phase jumped, crossed a phase plateau, or started from t≈0, re-layout molecules and
+  // restart the curve trace cleanly so no thermodynamically impossible diagonal line crosses a plateau.
   const phaseJumped = prevSnap.dominantPhase !== nextSnap.dominantPhase;
-  if (phaseJumped || state.elapsedSec < 0.05) {
+  const crossedPlateau = prevSnap.isOnPhasePlateau || nextSnap.isOnPhasePlateau;
+  if (phaseJumped || crossedPlateau || state.elapsedSec < 0.05) {
     const {molecules, rngState} = createSeededMolecules(
       nextSnap,
       (state.rngState ^ 0x9e3779b9) >>> 0 || 202608
@@ -823,7 +874,9 @@ export function setStatesOfMatterTemperature(
     };
   }
 
-  // Same phase: rescale molecular speeds proportionally to sqrt(T_new / T_old)
+  // Same single-phase branch: rescale speeds by sqrt(T_new / T_old) and reposition any
+  // molecules whose evaporation/condensation role changed (so vapor never sits underwater
+  // and liquid never hovers in headspace while paused).
   const speedRatio = clampFinite(
     nextSnap.relativeRmsSpeed / Math.max(0.2, prevSnap.relativeRmsSpeed),
     0.5,
@@ -831,18 +884,67 @@ export function setStatesOfMatterTemperature(
     1.0
   );
   const roles = computeMoleculePhaseRoles(nextSnap);
-  const molecules = state.molecules.map((m, idx) => ({
-    ...m,
-    vx: clampFinite(m.vx * speedRatio, -260, 260, m.vx),
-    vy: clampFinite(m.vy * speedRatio, -260, 260, m.vy),
-    phaseRole: roles[idx],
-  }));
+  let rng = state.rngState;
+  const rand = () => {
+    const r = nextRand(rng);
+    rng = r.nextState;
+    return r.value;
+  };
+  const innerLeft = VESSEL_LEFT + MOLECULE_RADIUS_PX + 6;
+  const innerRight = VESSEL_RIGHT - MOLECULE_RADIUS_PX - 6;
+  const innerTop = VESSEL_TOP + MOLECULE_RADIUS_PX + 6;
+  const innerBottom = VESSEL_BOTTOM - MOLECULE_RADIUS_PX - 6;
+
+  const molecules = state.molecules.map((m, idx) => {
+    const nextRole = roles[idx];
+    let x = m.x;
+    let y = m.y;
+    let vx = clampFinite(m.vx * speedRatio, -260, 260, m.vx);
+    let vy = clampFinite(m.vy * speedRatio, -260, 260, m.vy);
+
+    if (nextRole !== m.phaseRole) {
+      const vAngle = rand() * Math.PI * 2;
+      const u = Math.max(0.08, Math.min(0.94, rand()));
+      const mult = clampFinite(Math.sqrt(-Math.log(1 - u)), 0.45, 1.8, 1.0);
+      if (nextRole === 'gas') {
+        const maxY =
+          nextSnap.liquidFraction > 0.25 ? LIQUID_SURFACE_Y - 16 : innerBottom;
+        x = innerLeft + rand() * (innerRight - innerLeft);
+        y = innerTop + rand() * Math.max(24, maxY - innerTop);
+        const spd = 135 * nextSnap.relativeRmsSpeed * mult;
+        vx = Math.cos(vAngle) * spd;
+        vy = Math.sin(vAngle) * spd;
+      } else if (nextRole === 'liquid') {
+        x = innerLeft + rand() * (innerRight - innerLeft);
+        y =
+          LIQUID_SURFACE_Y +
+          14 +
+          rand() * Math.max(20, innerBottom - (LIQUID_SURFACE_Y + 14));
+        const spd = 52 * nextSnap.relativeRmsSpeed * mult;
+        vx = Math.cos(vAngle) * spd;
+        vy = Math.sin(vAngle) * spd;
+      } else {
+        x = m.anchorX + (rand() - 0.5) * 3;
+        y = m.anchorY + (rand() - 0.5) * 3;
+      }
+    }
+
+    return {
+      ...m,
+      x,
+      y,
+      vx,
+      vy,
+      phaseRole: nextRole,
+    };
+  });
 
   const nextCurve = appendCurvePoint(state.heatingCurve, nextSnap);
   return {
     ...nextBase,
     molecules,
     heatingCurve: nextCurve,
+    rngState: rng,
   };
 }
 
@@ -985,31 +1087,40 @@ export function stepStatesOfMatterState(
           vy += (liquidCeiling - y) * 16 * h;
         }
 
-        // Gentle thermostat toward temperature-appropriate rms speed
+        // Clamp individual speed to a broad physical range without collapsing speed variety
         const curSpd = Math.hypot(vx, vy) || 1;
-        const blend = 0.14;
-        const adjustedSpd = curSpd + (targetSpeed - curSpd) * blend;
-        vx = (vx / curSpd) * adjustedSpd;
-        vy = (vy / curSpd) * adjustedSpd;
+        const minLiqSpd = 18 * rms;
+        const maxLiqSpd = 115 * rms;
+        if (curSpd < minLiqSpd || curSpd > maxLiqSpd) {
+          const clampedSpd = clampFinite(curSpd, minLiqSpd, maxLiqSpd, 52 * rms);
+          vx = (vx / curSpd) * clampedSpd;
+          vy = (vy / curSpd) * clampedSpd;
+        }
 
         x += vx * h;
         y += vy * h;
         angleRad += (vx * 0.02 + (rand() - 0.5) * 2.5) * h;
       } else {
         // Gas (or surface-evaporated vapor molecule): free high-speed straight-line flight!
-        const targetSpeed = 135 * rms;
-        const curSpd = Math.hypot(vx, vy) || 1;
+        // Preserves a natural speed distribution across molecules (collective RMS thermostat
+        // applied after collision step rather than equalizing every particle's speed).
         if (m.phaseRole !== 'gas') {
-          // Newly boiled / evaporated / sublimated molecule launches upward into headspace!
+          // Newly boiled / evaporated / sublimated molecule launches upward with varied thermal speed
           const launchAngle = -Math.PI * 0.15 - rand() * Math.PI * 0.7;
-          vx = Math.cos(launchAngle) * targetSpeed;
-          vy = Math.sin(launchAngle) * targetSpeed;
+          const u = Math.max(0.08, Math.min(0.94, rand()));
+          const launchMult = clampFinite(Math.sqrt(-Math.log(1 - u)), 0.55, 1.75, 1.0);
+          const launchSpd = 135 * rms * launchMult;
+          vx = Math.cos(launchAngle) * launchSpd;
+          vy = Math.sin(launchAngle) * launchSpd;
         } else {
-          // Maintain speed proportional to sqrt(T_K) so heating clearly speeds up gas molecules
-          const blend = 0.18;
-          const adjustedSpd = curSpd + (targetSpeed - curSpd) * blend;
-          vx = (vx / curSpd) * adjustedSpd;
-          vy = (vy / curSpd) * adjustedSpd;
+          const curSpd = Math.hypot(vx, vy) || 1;
+          const minGasSpd = 42 * rms;
+          const maxGasSpd = 265 * rms;
+          if (curSpd < minGasSpd || curSpd > maxGasSpd) {
+            const clampedSpd = clampFinite(curSpd, minGasSpd, maxGasSpd, 135 * rms);
+            vx = (vx / curSpd) * clampedSpd;
+            vy = (vy / curSpd) * clampedSpd;
+          }
         }
 
         x += vx * h;
@@ -1055,7 +1166,7 @@ export function stepStatesOfMatterState(
       };
     }
 
-    // 3. Pairwise short-range steric repulsion / elastic collisions (keeps liquids & gases realistic!)
+    // 3. Pairwise short-range steric repulsion / elastic collisions (exchanges kinetic energy!)
     const minSep = MOLECULE_RADIUS_PX * 2.15;
     const minSepSq = minSep * minSep;
     for (let i = 0; i < nextMols.length; i++) {
@@ -1079,7 +1190,7 @@ export function stepStatesOfMatterState(
           const bx = bMovable ? clampFinite(b.x + nx * overlap, innerLeft, innerRight, b.x) : b.x;
           const by = bMovable ? clampFinite(b.y + ny * overlap, innerTop, innerBottom, b.y) : b.y;
 
-          // Elastic impulse along line of centers
+          // Elastic impulse along line of centers (redistributes speed between colliding molecules)
           const rvx = b.vx - a.vx;
           const rvy = b.vy - a.vy;
           const relNormal = rvx * nx + rvy * ny;
@@ -1088,7 +1199,7 @@ export function stepStatesOfMatterState(
           let bvx = b.vx;
           let bvy = b.vy;
           if (relNormal < 0) {
-            const impulse = relNormal * 0.9;
+            const impulse = relNormal * 0.96;
             if (aMovable) {
               avx += impulse * nx;
               avy += impulse * ny;
@@ -1104,11 +1215,42 @@ export function stepStatesOfMatterState(
       }
     }
 
+    // 4. Collective ensemble RMS thermostat (scales mean kinetic energy with T_K while
+    //    preserving each molecule's individual speed variation — never equalizing speeds!)
+    for (const phaseKind of ['liquid', 'gas'] as const) {
+      const targetRms = (phaseKind === 'gas' ? 135 : 52) * rms;
+      let sumSq = 0;
+      let count = 0;
+      for (let i = 0; i < nextMols.length; i++) {
+        if (nextMols[i].phaseRole === phaseKind) {
+          sumSq += nextMols[i].vx * nextMols[i].vx + nextMols[i].vy * nextMols[i].vy;
+          count++;
+        }
+      }
+      if (count > 0) {
+        const currentRms = Math.sqrt(sumSq / count);
+        if (currentRms > 1e-3) {
+          const desiredRatio = clampFinite(targetRms / currentRms, 0.75, 1.35, 1.0);
+          const scale = 1 + (desiredRatio - 1) * 0.22;
+          for (let i = 0; i < nextMols.length; i++) {
+            const mol = nextMols[i];
+            if (mol.phaseRole === phaseKind) {
+              nextMols[i] = {
+                ...mol,
+                vx: clampFinite(mol.vx * scale, -280, 280, mol.vx),
+                vy: clampFinite(mol.vy * scale, -280, 280, mol.vy),
+              };
+            }
+          }
+        }
+      }
+    }
+
     molecules = nextMols;
 
-    if (step === subSteps - 1) {
-      curve = appendCurvePoint(curve, snap);
-    }
+    // Record heating/cooling curve on every substep so large +0.5s steps at high power
+    // trace exact plateau corners without clipping!
+    curve = appendCurvePoint(curve, snap);
   }
 
   return {

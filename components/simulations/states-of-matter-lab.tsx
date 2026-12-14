@@ -116,6 +116,13 @@ function formatTransitionName(process: string, dominantPhase: MatterPhase): stri
   }
 }
 
+function fmtTempDisplay(t: number, decimals: 0 | 1): string {
+  const safe = Number.isFinite(t) ? t : 0;
+  const threshold = decimals === 0 ? 0.5 : 0.05;
+  const normalized = Math.abs(safe) < threshold ? 0 : safe;
+  return normalized.toFixed(decimals);
+}
+
 export function StatesOfMatterLab({
   initialTier = 'explorer',
 }: StatesOfMatterLabProps) {
@@ -163,12 +170,44 @@ export function StatesOfMatterLab({
   // Keep latest refs accessible inside async rAF / interval callbacks
   const paramsRef = useRef<StatesOfMatterParams>(params);
   const stateRef = useRef<StatesOfMatterState>(simState);
+  const labContainerRef = useRef<HTMLDivElement | null>(null);
+  const [isStageVisible, setIsStageVisible] = useState<boolean>(true);
+  const [isTabVisible, setIsTabVisible] = useState<boolean>(true);
+
   useEffect(() => {
     paramsRef.current = params;
   }, [params]);
   useEffect(() => {
     stateRef.current = simState;
   }, [simState]);
+
+  // Suspend animation frames whenever the lab is scrolled off-screen or the tab is hidden
+  useEffect(() => {
+    const el = labContainerRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) {
+            setIsStageVisible(entry.isIntersecting);
+          }
+        },
+        {threshold: 0.05}
+      );
+      observer.observe(el);
+    }
+
+    const handleVisibility = () => {
+      setIsTabVisible(!document.hidden);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
 
   // Sync lab tier if the parent Chemistry page's age-tier tab changes after mount
   const lastInitialTierRef = useRef<AgeGroupId>(initialTier);
@@ -325,9 +364,10 @@ export function StatesOfMatterLab({
     setIsPlaying((prev) => !prev);
   }, []);
 
-  // Animation loop: continuous rAF or reduced-motion discrete stepping
+  // Animation loop: continuous rAF or reduced-motion discrete stepping.
+  // Automatically suspends when paused, scrolled off-screen, or tab is hidden.
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || !isStageVisible || !isTabVisible) return;
 
     if (effectiveSimplifiedMode) {
       const intervalId = window.setInterval(() => {
@@ -362,12 +402,15 @@ export function StatesOfMatterLab({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [isPlaying, effectiveSimplifiedMode]);
+  }, [isPlaying, isStageVisible, isTabVisible, effectiveSimplifiedMode]);
 
   const effectiveShowCurve = activeTier !== 'explorer' && showHeatingCurve;
 
   return (
-    <div className="surface-card rounded-2xl bg-white border border-[#E6EBF2] overflow-hidden">
+    <div
+      ref={labContainerRef}
+      className="surface-card rounded-2xl bg-white border border-[#E6EBF2] overflow-hidden"
+    >
       {/* ===================================================================
           HEADER: Age-Tier Switcher & Lab Context
          =================================================================== */}
@@ -389,7 +432,7 @@ export function StatesOfMatterLab({
             <div>36 polar molecules · Constant particle size</div>
             <div>
               {params.pressureRegime === 'low-pressure'
-                ? 'Low pressure (0.004 atm · Sublimation)'
+                ? 'Low pressure (0.0026 atm · Sublimation −10 °C)'
                 : 'Standard pressure (1.0 atm · Melt 0 °C · Boil 100 °C)'}
             </div>
           </div>
@@ -573,7 +616,7 @@ export function StatesOfMatterLab({
                   Live Observation · t = {simState.elapsedSec.toFixed(1)} s
                 </div>
                 <div className="text-xs font-mono font-semibold text-[#0F766E] tabular-nums">
-                  {snapshot.temperatureC.toFixed(1)} °C
+                  {fmtTempDisplay(snapshot.temperatureC, 1)} °C
                   {activeTier === 'innovator' &&
                     ` (${snapshot.temperatureK.toFixed(1)} K)`}
                 </div>
@@ -598,7 +641,7 @@ export function StatesOfMatterLab({
                 <div className="rounded-xl bg-white border border-[#E6EBF2] p-3.5">
                   <div className="text-xs text-[#64748B]">Temperature</div>
                   <div className="text-base font-mono font-bold text-[#315BE8] tabular-nums mt-0.5">
-                    {snapshot.temperatureC.toFixed(0)} °C
+                    {fmtTempDisplay(snapshot.temperatureC, 0)} °C
                   </div>
                 </div>
                 <div className="rounded-xl bg-white border border-[#E6EBF2] p-3.5">
@@ -625,7 +668,7 @@ export function StatesOfMatterLab({
                 <div className="rounded-xl bg-white border border-[#E6EBF2] p-3.5">
                   <div className="text-xs text-[#64748B]">Temperature</div>
                   <div className="text-base font-mono font-bold text-[#315BE8] tabular-nums mt-0.5">
-                    {snapshot.temperatureC.toFixed(1)} °C
+                    {fmtTempDisplay(snapshot.temperatureC, 1)} °C
                   </div>
                 </div>
                 <div className="rounded-xl bg-white border border-[#E6EBF2] p-3.5">
@@ -674,7 +717,7 @@ export function StatesOfMatterLab({
                   <div className="rounded-xl bg-white border border-[#E6EBF2] p-3">
                     <div className="text-[11px] text-[#64748B]">Temperature</div>
                     <div className="text-sm font-mono font-bold text-[#315BE8] tabular-nums mt-0.5">
-                      {snapshot.temperatureC.toFixed(1)} °C
+                      {fmtTempDisplay(snapshot.temperatureC, 1)} °C
                     </div>
                     <div className="text-[11px] font-mono text-[#64748B] tabular-nums">
                       {snapshot.temperatureK.toFixed(1)} K
@@ -815,7 +858,7 @@ export function StatesOfMatterLab({
                 </div>
                 {params.pressureRegime === 'low-pressure' && (
                   <p className="text-xs text-[#475569]">
-                    At 0.004 atm (below water’s triple point), liquid is unstable—matter transitions directly between Solid and Gas.
+                    At 0.0026 atm (below water’s ~0.0060 atm triple point), liquid is unstable—matter transitions directly between Solid and Gas at −10 °C.
                   </p>
                 )}
               </div>
@@ -882,17 +925,17 @@ export function StatesOfMatterLab({
                 <SimulationSliderControl
                   id="states-of-matter-temp-slider"
                   label="Jump Directly to Temperature"
-                  value={Math.round(snapshot.temperatureC / 5) * 5}
+                  value={(Math.round(snapshot.temperatureC / 5) * 5) || 0}
                   min={MIN_TEMP_C}
                   max={MAX_TEMP_C}
                   step={5}
                   unit="°C"
-                  displayValue={snapshot.temperatureC.toFixed(0)}
+                  displayValue={fmtTempDisplay(snapshot.temperatureC, 0)}
                   helperText={
                     activeTier === 'explorer'
                       ? 'Slide left for colder ice, middle for water, right for hot steam'
                       : params.pressureRegime === 'low-pressure'
-                        ? 'Sublimation occurs at −10 °C'
+                        ? 'Sublimation occurs at −10 °C (P_vap = P_ext = 0.0026 atm)'
                         : 'Melting at 0 °C · Evaporation below 100 °C · Boiling at 100 °C'
                   }
                   minLabel="−40 °C (Ice)"
@@ -965,7 +1008,7 @@ export function StatesOfMatterLab({
                       }`}
                     >
                       <div className="text-xs font-bold">
-                        Low Pressure (0.004 atm)
+                        Low Pressure (0.0026 atm)
                       </div>
                       <div
                         className={`text-[11px] ${

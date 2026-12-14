@@ -555,14 +555,14 @@ export function generateStatesOfMatterExplanation(
   if (snapshot.transitionProcess === 'sublimating') {
     return {
       headline: `Low-Pressure Sublimation Plateau (T = −10.0 °C, ${(snapshot.gasFraction * 100).toFixed(0)}% gas)`,
-      body: `At 0.004 atm (below the triple point), the liquid phase is bypassed: solid molecules absorb latent heat of sublimation (L_sub = L_f + L_v = 22.0 kJ/mol) and escape directly into gas.`,
+      body: `At 0.0026 atm (below water’s ~0.0060 atm triple point), the liquid phase is bypassed: solid molecules absorb latent heat of sublimation (L_sub = 25.1 kJ/mol at −10 °C, Kirchhoff-consistent with L_f and L_v) and escape directly into gas.`,
     };
   }
 
   if (snapshot.transitionProcess === 'depositing') {
     return {
       headline: `Low-Pressure Deposition Plateau (T = −10.0 °C, ${(snapshot.solidFraction * 100).toFixed(0)}% solid)`,
-      body: `Cooling gas at 0.004 atm causes molecules to deposit directly onto crystalline solid lattice sites at −10.0 °C, releasing latent heat without passing through a liquid state.`,
+      body: `Cooling gas at 0.0026 atm causes molecules to deposit directly onto crystalline solid lattice sites at −10.0 °C, releasing latent heat without passing through a liquid state.`,
     };
   }
 

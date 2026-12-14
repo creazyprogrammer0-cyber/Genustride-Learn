@@ -54,6 +54,13 @@ function f2(n: number): string {
   return Number.isFinite(n) ? n.toFixed(2) : '0.00';
 }
 
+function fmtTemp(t: number, decimals: 0 | 1): string {
+  const safe = Number.isFinite(t) ? t : 0;
+  const threshold = decimals === 0 ? 0.5 : 0.05;
+  const normalized = Math.abs(safe) < threshold ? 0 : safe;
+  return normalized.toFixed(decimals);
+}
+
 export function StatesOfMatterStage({
   tier,
   params,
@@ -66,7 +73,7 @@ export function StatesOfMatterStage({
 }: StatesOfMatterStageProps) {
   const spec = getCurveSpec(params.pressureRegime);
 
-  // Dual-coded phase & transition status banner (WCAG AA contrast, never color-only)
+  // Dual-coded phase & transition status banner (WCAG AA contrast, Tailwind-only)
   const phaseBanner = (() => {
     switch (snapshot.transitionProcess) {
       case 'melting':
@@ -75,8 +82,7 @@ export function StatesOfMatterStage({
             tier === 'explorer'
               ? 'MELTING · SOLID → LIQUID (0 °C)'
               : 'PHASE CHANGE · MELTING PLATEAU (0 °C)',
-          color: '#0F766E',
-          bg: '#EAF8F7',
+          badgeClass: 'bg-[#EAF8F7] text-[#0F766E]',
         };
       case 'freezing':
         return {
@@ -84,8 +90,7 @@ export function StatesOfMatterStage({
             tier === 'explorer'
               ? 'FREEZING · LIQUID → SOLID (0 °C)'
               : 'PHASE CHANGE · FREEZING PLATEAU (0 °C)',
-          color: '#1D4ED8',
-          bg: '#EEF3FF',
+          badgeClass: 'bg-[#EEF3FF] text-[#1D4ED8]',
         };
       case 'boiling':
         return {
@@ -93,8 +98,7 @@ export function StatesOfMatterStage({
             tier === 'explorer'
               ? 'BOILING · LIQUID → GAS (100 °C)'
               : 'BULK BOILING · PLATEAU AT 100 °C',
-          color: '#B45309',
-          bg: '#FEF6EB',
+          badgeClass: 'bg-[#FEF6EB] text-[#B45309]',
         };
       case 'condensing':
         return {
@@ -102,20 +106,17 @@ export function StatesOfMatterStage({
             tier === 'explorer'
               ? 'CONDENSING · GAS → LIQUID (100 °C)'
               : 'PHASE CHANGE · CONDENSATION (100 °C)',
-          color: '#0369A1',
-          bg: '#F0F9FF',
+          badgeClass: 'bg-[#F0F9FF] text-[#0369A1]',
         };
       case 'sublimating':
         return {
           text: 'LOW PRESSURE · SUBLIMATION (SOLID → GAS)',
-          color: '#B45309',
-          bg: '#FEF6EB',
+          badgeClass: 'bg-[#FEF6EB] text-[#B45309]',
         };
       case 'depositing':
         return {
           text: 'LOW PRESSURE · DEPOSITION (GAS → SOLID)',
-          color: '#1D4ED8',
-          bg: '#EEF3FF',
+          badgeClass: 'bg-[#EEF3FF] text-[#1D4ED8]',
         };
       case 'evaporating':
         return {
@@ -123,8 +124,7 @@ export function StatesOfMatterStage({
             tier === 'explorer'
               ? 'LIQUID · SURFACE EVAPORATION'
               : 'LIQUID · EVAPORATING BELOW BOILING',
-          color: '#0F766E',
-          bg: '#EAF8F7',
+          badgeClass: 'bg-[#EAF8F7] text-[#0F766E]',
         };
       default:
         break;
@@ -133,21 +133,18 @@ export function StatesOfMatterStage({
     if (snapshot.dominantPhase === 'solid') {
       return {
         text: tier === 'explorer' ? 'SOLID · VIBRATING IN PLACE' : 'SOLID · ORDERED LATTICE',
-        color: '#1D4ED8',
-        bg: '#EEF3FF',
+        badgeClass: 'bg-[#EEF3FF] text-[#1D4ED8]',
       };
     }
     if (snapshot.dominantPhase === 'liquid') {
       return {
         text: tier === 'explorer' ? 'LIQUID · SLIDING CLOSE TOGETHER' : 'LIQUID · COHESIVE FLOW',
-        color: '#0F766E',
-        bg: '#EAF8F7',
+        badgeClass: 'bg-[#EAF8F7] text-[#0F766E]',
       };
     }
     return {
       text: tier === 'explorer' ? 'GAS · FAST & WIDELY SPREAD' : 'GAS · FREE RAPID MOTION',
-      color: '#B45309',
-      bg: '#FEF6EB',
+      badgeClass: 'bg-[#FEF6EB] text-[#B45309]',
     };
   })();
 
@@ -207,11 +204,14 @@ export function StatesOfMatterStage({
     }
   }
 
-  // Deterministic boiling bubble positions (only visible during bulk boiling at 100 °C)
+  // Deterministic boiling bubble positions throughout the liquid depth (only during bulk boiling at 100 °C)
+  // Still shown in Simplified View (at calm static/stepped depths) so reduced-motion users observe bulk boiling!
   const boilingBubbles =
-    snapshot.transitionProcess === 'boiling' && !isSimplifiedMode && liquidPoolHeight > 22
+    snapshot.transitionProcess === 'boiling' && liquidPoolHeight > 20
       ? [0.18, 0.34, 0.52, 0.68, 0.82].map((fx, i) => {
-          const cycle = (state.elapsedSec * (0.7 + i * 0.12) + i * 0.23) % 1;
+          const cycle = isSimplifiedMode
+            ? (0.14 + i * 0.18) % 0.92
+            : (state.elapsedSec * (0.7 + i * 0.12) + i * 0.23) % 1;
           const bx = VESSEL_LEFT + 34 + fx * (VESSEL_WIDTH - 68);
           const by = VESSEL_BOTTOM - 14 - cycle * Math.max(14, liquidPoolHeight - 20);
           return {cx: bx, cy: by, r: 4.5 + (i % 3) * 1.4, key: `bub-${i}`};
@@ -255,20 +255,19 @@ export function StatesOfMatterStage({
             </span>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">
-              {snapshot.temperatureC.toFixed(1)} °C
+              {fmtTemp(snapshot.temperatureC, 1)} °C
               {tier === 'innovator' ? ` (${snapshot.temperatureK.toFixed(1)} K)` : ''}
             </span>
             <span aria-hidden="true">·</span>
             <span>
               {params.pressureRegime === 'low-pressure'
-                ? 'Low Pressure (0.004 atm)'
+                ? 'Low Pressure (0.0026 atm)'
                 : '1.0 atm'}
             </span>
           </div>
 
           <span
-            style={{backgroundColor: phaseBanner.bg, color: phaseBanner.color}}
-            className="px-2.5 py-0.5 rounded-md font-mono text-[11px] font-bold tracking-tight leading-tight max-w-full"
+            className={`px-2.5 py-0.5 rounded-md font-mono text-[11px] font-bold tracking-tight leading-tight max-w-full ${phaseBanner.badgeClass}`}
           >
             {phaseBanner.text}
           </span>
@@ -365,7 +364,7 @@ export function StatesOfMatterStage({
                 fontFamily="var(--font-mono), monospace"
                 textAnchor="middle"
               >
-                {snapshot.temperatureC.toFixed(0)}°C
+                {fmtTemp(snapshot.temperatureC, 0)}°C
               </text>
 
               {/* Glass Stem */}
@@ -490,7 +489,7 @@ export function StatesOfMatterStage({
                 textAnchor="middle"
               >
                 {params.pressureRegime === 'low-pressure'
-                  ? 'Low-Pressure Sealed Chamber (0.004 atm)'
+                  ? 'Low-Pressure Sealed Chamber (0.0026 atm)'
                   : 'Constant-Pressure Observation Chamber (1.0 atm)'}
               </text>
 
@@ -1095,14 +1094,18 @@ export function StatesOfMatterStage({
             ) : (
               <text
                 x={f2(mapEnergyX((spec.eSubStart + spec.eSubEnd) * 0.5))}
-                y={f2(mapTempY(-10) - 8)}
+                y={f2(mapTempY(0) - 8)}
                 fill="#B45309"
                 fontSize="10"
                 fontWeight="700"
                 fontFamily="var(--font-mono), monospace"
                 textAnchor="middle"
+                stroke="#FFFFFF"
+                strokeWidth="3"
+                strokeLinejoin="round"
+                paintOrder="stroke"
               >
-                Sublimation / Deposition Plateau (L_sub = 22.0 kJ/mol)
+                Sublimation / Deposition at −10 °C (L_sub = {spec.latentSublimationKJ.toFixed(1)} kJ/mol)
               </text>
             )}
 
