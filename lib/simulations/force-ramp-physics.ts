@@ -207,27 +207,39 @@ export function getSurfacePreset(
   );
 }
 
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
+export function clamp(
+  value: number,
+  min: number,
+  max: number,
+  fallback: number = min
+): number {
+  const safe = Number.isFinite(value) ? value : fallback;
+  return Math.min(Math.max(safe, min), max);
 }
 
 /**
  * Sanitizes incoming simulation parameters so physical invariants always hold
- * (including 0 <= muKinetic <= muStatic <= 1 and valid ramp bounds).
+ * (including finite bounds, 0 <= muKinetic <= muStatic <= 1, and valid ramp bounds).
  */
 export function sanitizeForceRampParams(
   params: ForceRampParams
 ): ForceRampParams {
-  const angleDeg = clamp(params.angleDeg, MIN_ANGLE_DEG, MAX_ANGLE_DEG);
-  const massKg = clamp(params.massKg, MIN_MASS_KG, MAX_MASS_KG);
-  const muStatic = clamp(params.muStatic, 0, 1);
-  const muKinetic = clamp(params.muKinetic, 0, muStatic);
+  const angleDeg = clamp(params.angleDeg, MIN_ANGLE_DEG, MAX_ANGLE_DEG, 0);
+  const massKg = clamp(params.massKg, MIN_MASS_KG, MAX_MASS_KG, 2.0);
+  const muStatic = clamp(params.muStatic, 0, 1, 0.4);
+  const muKinetic = clamp(params.muKinetic, 0, muStatic, Math.min(0.3, muStatic));
   const initialPositionM = clamp(
     params.initialPositionM,
     MIN_INITIAL_POSITION_M,
-    MAX_INITIAL_POSITION_M
+    MAX_INITIAL_POSITION_M,
+    0
   );
-  const gravityMs2 = clamp(params.gravityMs2, MIN_GRAVITY_MS2, MAX_GRAVITY_MS2);
+  const gravityMs2 = clamp(
+    params.gravityMs2,
+    MIN_GRAVITY_MS2,
+    MAX_GRAVITY_MS2,
+    9.81
+  );
 
   return {
     ...params,
@@ -374,7 +386,7 @@ export function computeForceRampSnapshot(
       normalForceN,
       maxStaticFrictionN,
       kineticFrictionN,
-      activeFrictionN: gravityParallelN, // Exact equilibrium static friction
+      activeFrictionN: Math.min(gravityParallelN, maxStaticFrictionN), // Strict static ceiling invariant
       netForceN: 0,
       accelerationMs2: 0,
       criticalSlipAngleDeg,
@@ -419,17 +431,26 @@ export function stepForceRampMotion(
   motion: ForceRampMotionState,
   dtSec: number
 ): ForceRampMotionState {
-  if (dtSec <= 0 || motion.reachedBottom) {
+  if (!Number.isFinite(dtSec) || dtSec <= 0 || motion.reachedBottom) {
     return motion;
   }
 
-  const clampedDt = Math.min(dtSec, 0.05);
+  // Exact constant-acceleration kinematics allow larger deterministic steps
+  // (e.g. +0.10 s manual stepping and 0.25 s Simplified Mode intervals) up to 1.0 s.
+  const clampedDt = Math.min(dtSec, 1.0);
   const snapshot = computeForceRampSnapshot(rawParams, motion);
+
+  if (snapshot.regime === 'reached-bottom') {
+    return {
+      ...motion,
+      positionM: RAMP_LENGTH_M,
+      reachedBottom: true,
+    };
+  }
 
   if (
     snapshot.regime === 'flat-at-rest' ||
-    snapshot.regime === 'resting-static' ||
-    snapshot.regime === 'reached-bottom'
+    snapshot.regime === 'resting-static'
   ) {
     return {
       ...motion,

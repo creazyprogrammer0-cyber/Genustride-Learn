@@ -25,38 +25,92 @@ import {
   Eye,
 } from 'lucide-react';
 import {LAUNCH_AGE_GROUPS, type AgeGroupId} from '@/lib/learning-taxonomy';
-import type {
-  SimulationKnowledgeCheck,
-  SimulationPredictionOption,
-} from '@/lib/simulations/force-ramp-content';
+
+export interface SimulationPredictionOption {
+  readonly id: string;
+  readonly label: string;
+  readonly isScientificallyAccurate: boolean;
+  readonly feedback: string;
+}
+
+export interface SimulationKnowledgeCheck {
+  readonly id: string;
+  readonly question: string;
+  readonly options: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly isCorrect: boolean;
+  }[];
+  readonly explanation: string;
+}
 
 export interface SimulationLevelTabsProps {
   activeTier: AgeGroupId;
   onChangeTier: (tier: AgeGroupId) => void;
   ariaLabel?: string;
+  idPrefix?: string;
+  panelId?: string;
+  tierDescriptions?: Record<AgeGroupId, string>;
 }
+
+const DEFAULT_TIER_DESCRIPTIONS: Record<AgeGroupId, string> = {
+  explorer: 'Visual pushes, pulls & smooth vs. rough',
+  discoverer: 'Balanced forces, net force & fair tests',
+  innovator: 'Force vectors, μ_s / μ_k & Newton’s 2nd Law',
+};
 
 export function SimulationLevelTabs({
   activeTier,
   onChangeTier,
   ariaLabel = 'Choose simulation learning level',
+  idPrefix = 'sim-tier',
+  panelId,
+  tierDescriptions = DEFAULT_TIER_DESCRIPTIONS,
 }: SimulationLevelTabsProps) {
+  const handleKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    const count = LAUNCH_AGE_GROUPS.length;
+    let nextIndex: number | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      nextIndex = (index + 1) % count;
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      nextIndex = (index - 1 + count) % count;
+    } else if (e.key === 'Home') {
+      nextIndex = 0;
+    } else if (e.key === 'End') {
+      nextIndex = count - 1;
+    }
+
+    if (nextIndex !== null) {
+      e.preventDefault();
+      const targetGroup = LAUNCH_AGE_GROUPS[nextIndex];
+      onChangeTier(targetGroup.id);
+      const nextBtn = document.getElementById(`${idPrefix}-tab-${targetGroup.id}`);
+      nextBtn?.focus();
+    }
+  };
+
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
       className="grid grid-cols-1 sm:grid-cols-3 gap-2"
     >
-      {LAUNCH_AGE_GROUPS.map((group) => {
+      {LAUNCH_AGE_GROUPS.map((group, index) => {
         const isActive = activeTier === group.id;
         return (
           <button
             key={group.id}
+            id={`${idPrefix}-tab-${group.id}`}
             type="button"
             role="tab"
             aria-selected={isActive}
+            aria-controls={panelId}
             onClick={() => onChangeTier(group.id)}
-            className={`min-h-[48px] px-4 py-2.5 rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
+            onKeyDown={(e) => handleKeyDown(e, index)}
+            className={`min-h-[48px] px-4 py-2.5 rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] focus-visible:ring-offset-2 ${
               isActive
                 ? 'bg-[#315BE8] text-white border-[#315BE8]'
                 : 'bg-white text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/60 hover:bg-[#F6F9FF]'
@@ -68,7 +122,7 @@ export function SimulationLevelTabs({
               </span>
               <span
                 className={`text-xs font-mono tabular-nums whitespace-nowrap ${
-                  isActive ? 'text-white/90' : 'text-[#64748B]'
+                  isActive ? 'text-white/95' : 'text-[#475569]'
                 }`}
               >
                 {group.ageRange}
@@ -76,14 +130,10 @@ export function SimulationLevelTabs({
             </div>
             <div
               className={`text-xs mt-0.5 truncate ${
-                isActive ? 'text-white/85' : 'text-[#64748B]'
+                isActive ? 'text-white/90' : 'text-[#475569]'
               }`}
             >
-              {group.id === 'explorer'
-                ? 'Visual pushes, pulls & smooth vs. rough'
-                : group.id === 'discoverer'
-                  ? 'Balanced forces, net force & fair tests'
-                  : 'Force vectors, μ_s / μ_k & Newton’s 2nd Law'}
+              {tierDescriptions[group.id]}
             </div>
           </button>
         );
@@ -121,6 +171,8 @@ export function SimulationSliderControl({
   maxLabel,
   onChange,
 }: SimulationSliderControlProps) {
+  const formattedValueText = `${displayValue ?? value}${unit ? ` ${unit}` : ''}`;
+
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3">
@@ -131,26 +183,28 @@ export function SimulationSliderControl({
           {label}
         </label>
         <span className="text-xs sm:text-sm font-mono font-bold tabular-nums text-[#315BE8] whitespace-nowrap">
-          {displayValue ?? value}
-          {unit ? ` ${unit}` : ''}
+          {formattedValueText}
         </span>
       </div>
 
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full h-2 rounded-lg appearance-none bg-[#E6EBF2] accent-[#315BE8] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
-      />
+      <div className="min-h-[36px] flex items-center">
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          aria-valuetext={formattedValueText}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="w-full h-2.5 rounded-lg bg-[#E6EBF2] accent-[#315BE8] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] focus-visible:ring-offset-2"
+        />
+      </div>
 
-      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#64748B]">
+      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#475569]">
         <span>{minLabel ?? `${min}${unit ? ` ${unit}` : ''}`}</span>
         {helperText && (
-          <span className="font-sans text-[11px] text-[#64748B] truncate px-2">
+          <span className="font-sans text-[11px] text-[#475569] truncate px-2">
             {helperText}
           </span>
         )}
@@ -165,6 +219,8 @@ export interface SimulationPlaybackBarProps {
   canPlay: boolean;
   isSimplifiedMode: boolean;
   reducedMotionActive: boolean;
+  stepLabel?: string;
+  stepTitle?: string;
   onTogglePlay: () => void;
   onStepForward: () => void;
   onReset: () => void;
@@ -176,6 +232,8 @@ export function SimulationPlaybackBar({
   canPlay,
   isSimplifiedMode,
   reducedMotionActive,
+  stepLabel = 'Step +0.1s',
+  stepTitle = 'Advance simulation by 0.10 seconds',
   onTogglePlay,
   onStepForward,
   onReset,
@@ -206,11 +264,11 @@ export function SimulationPlaybackBar({
         <button
           type="button"
           onClick={onStepForward}
-          title="Advance simulation by 0.10 seconds"
+          title={stepTitle}
           className="min-h-[42px] px-3.5 py-2 rounded-lg bg-white hover:bg-[#F6F9FF] text-[#17243B] border border-[#E6EBF2] hover:border-[#315BE8]/50 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
         >
           <StepForward className="w-4 h-4 text-[#315BE8] shrink-0" aria-hidden="true" />
-          <span>Step +0.1s</span>
+          <span>{stepLabel}</span>
         </button>
 
         <button
@@ -267,7 +325,7 @@ export function SimulationPredictionCard({
         <div className="text-xs font-semibold text-[#315BE8]">
           Step 1 · Predict Before Testing
         </div>
-        <div className="text-xs text-[#64748B]">
+        <div className="text-xs text-[#475569]">
           Pick your prediction, then test it on the ramp
         </div>
       </div>

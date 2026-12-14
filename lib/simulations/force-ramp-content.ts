@@ -270,9 +270,12 @@ export const FORCE_RAMP_TIER_GUIDES: Record<
             progressMessage: `Unbalanced! F_net = ${snapshot.netForceN.toFixed(1)} N. Press Play and let the block reach the 10 m mark.`,
           };
         }
+        const slidingAccel =
+          (snapshot.gravityParallelN - snapshot.kineticFrictionN) /
+          params.massKg;
         return {
           completed: true,
-          progressMessage: `Fair test verified! At ${params.angleDeg}° with 8.0 kg, acceleration is ${snapshot.accelerationMs2.toFixed(2)} m/s²—identical to a 4.0 kg block at the same angle.`,
+          progressMessage: `Fair test verified! At ${params.angleDeg}° with 8.0 kg, sliding acceleration is ${slidingAccel.toFixed(2)} m/s²—identical to a 4.0 kg block at the same angle.`,
         };
       },
     },
@@ -401,9 +404,12 @@ export const FORCE_RAMP_TIER_GUIDES: Record<
               'Parameters locked! Press Play to observe lunar sliding acceleration.',
           };
         }
+        const slidingAccel =
+          (snapshot.gravityParallelN - snapshot.kineticFrictionN) /
+          params.massKg;
         return {
           completed: true,
-          progressMessage: `Verified! Even on the Moon (g = 1.62 m/s²), breakaway still occurs above θ_c = ${snapshot.criticalSlipAngleDeg.toFixed(1)}°, producing a = ${snapshot.accelerationMs2.toFixed(2)} m/s².`,
+          progressMessage: `Verified! Even on the Moon (g = 1.62 m/s²), breakaway still occurs above θ_c = ${snapshot.criticalSlipAngleDeg.toFixed(1)}°, producing sliding acceleration a = ${slidingAccel.toFixed(2)} m/s².`,
         };
       },
     },
@@ -549,6 +555,25 @@ export function generateDynamicExplanation(
     return {
       headline: `Kinetic deceleration (a = ${snapshot.accelerationMs2.toFixed(2)} m/s²)`,
       body: `While v > 0, kinetic friction f_k = μ_k·N = ${snapshot.kineticFrictionN.toFixed(2)} N exceeds F∥ = ${snapshot.gravityParallelN.toFixed(2)} N, yielding F_net = ${snapshot.netForceN.toFixed(2)} N until motion halts.`,
+    };
+  }
+
+  if (snapshot.regime === 'sliding-constant') {
+    if (tier === 'explorer') {
+      return {
+        headline: 'Balanced while moving — gliding at a steady speed!',
+        body: 'The downhill pull and friction match right now, so the moving block keeps gliding steadily without speeding up or slowing down.',
+      };
+    }
+    if (tier === 'discoverer') {
+      return {
+        headline: 'Balanced kinetic forces: F_net = 0.0 N (Constant Velocity)',
+        body: `Downhill pull (${snapshot.gravityParallelN.toFixed(1)} N) equals sliding friction (${snapshot.activeFrictionN.toFixed(1)} N), so a = 0.00 m/s² and the block continues moving at a steady ${motion.velocityMs.toFixed(2)} m/s.`,
+      };
+    }
+    return {
+      headline: `Dynamic equilibrium (F∥ = f_k → a = 0.00 m/s², v = ${motion.velocityMs.toFixed(2)} m/s)`,
+      body: `With ΣF∥ = ${snapshot.gravityParallelN.toFixed(2)} N − ${snapshot.kineticFrictionN.toFixed(2)} N = 0.00 N, Newton’s First Law maintains constant velocity down the plane.`,
     };
   }
 

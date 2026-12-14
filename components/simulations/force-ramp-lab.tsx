@@ -83,8 +83,9 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
   const [showComponents, setShowComponents] = useState<boolean>(
     initialTier === 'innovator'
   );
-  const [manualSimplifiedMode, setManualSimplifiedMode] =
-    useState<boolean>(false);
+  const [simplifiedModeOverride, setSimplifiedModeOverride] = useState<
+    boolean | null
+  >(null);
   const [selectedPredictions, setSelectedPredictions] = useState<
     Record<AgeGroupId, string | null>
   >({
@@ -98,16 +99,38 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
   const [showChallengeHint, setShowChallengeHint] = useState<boolean>(false);
   const [showAssumptions, setShowAssumptions] = useState<boolean>(false);
 
-  const effectiveSimplifiedMode = reduceMotion || manualSimplifiedMode;
+  const effectiveSimplifiedMode = simplifiedModeOverride ?? reduceMotion;
   const tierGuide = FORCE_RAMP_TIER_GUIDES[activeTier];
   const tierMeta =
     LAUNCH_AGE_GROUPS.find((g) => g.id === activeTier) || LAUNCH_AGE_GROUPS[0];
 
-  // Keep latest params accessible inside animation loop without recreating rAF effect
+  // Keep latest params and motion accessible inside async rAF/interval callbacks
   const paramsRef = useRef<ForceRampParams>(params);
+  const motionRef = useRef<ForceRampMotionState>(motion);
   useEffect(() => {
     paramsRef.current = params;
   }, [params]);
+  useEffect(() => {
+    motionRef.current = motion;
+  }, [motion]);
+
+  // Sync lab tier when parent subject-page tier selector changes after mount
+  const lastInitialTierRef = useRef<AgeGroupId>(initialTier);
+  useEffect(() => {
+    if (lastInitialTierRef.current !== initialTier) {
+      lastInitialTierRef.current = initialTier;
+      const nextDefaults = FORCE_RAMP_TIER_GUIDES[initialTier].defaultParams;
+      const nextMotion = createInitialMotionState(nextDefaults.initialPositionM);
+      paramsRef.current = nextDefaults;
+      motionRef.current = nextMotion;
+      setActiveTier(initialTier);
+      setIsPlaying(false);
+      setParams(nextDefaults);
+      setMotion(nextMotion);
+      setShowComponents(initialTier === 'innovator');
+      setShowChallengeHint(false);
+    }
+  }, [initialTier]);
 
   const snapshot = useMemo(
     () => computeForceRampSnapshot(params, motion),
@@ -127,70 +150,79 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
   // Switch learning level and apply that tier's calibrated initial experiment setup
   const handleTierChange = useCallback((nextTier: AgeGroupId) => {
     const nextDefaults = FORCE_RAMP_TIER_GUIDES[nextTier].defaultParams;
+    const nextMotion = createInitialMotionState(nextDefaults.initialPositionM);
+    paramsRef.current = nextDefaults;
+    motionRef.current = nextMotion;
     setActiveTier(nextTier);
     setIsPlaying(false);
     setParams(nextDefaults);
-    setMotion(createInitialMotionState(nextDefaults.initialPositionM));
+    setMotion(nextMotion);
     setShowComponents(nextTier === 'innovator');
     setShowChallengeHint(false);
   }, []);
 
   const handleParamUpdate = useCallback(
     (patch: Partial<ForceRampParams>, resetToStart = false) => {
-      setParams((prev) => {
-        const next = sanitizeForceRampParams({...prev, ...patch});
-        if (resetToStart) {
-          setIsPlaying(false);
-          setMotion(createInitialMotionState(next.initialPositionM));
-        }
-        return next;
-      });
+      const next = sanitizeForceRampParams({...paramsRef.current, ...patch});
+      paramsRef.current = next;
+      setParams(next);
+      if (resetToStart) {
+        const nextMotion = createInitialMotionState(next.initialPositionM);
+        motionRef.current = nextMotion;
+        setIsPlaying(false);
+        setMotion(nextMotion);
+      }
     },
     []
   );
 
   const handleSurfaceSelect = useCallback((surfaceId: SurfaceMaterialId) => {
     const preset = getSurfacePreset(surfaceId);
-    setParams((prev) =>
-      sanitizeForceRampParams({
-        ...prev,
-        surfaceId,
-        muStatic: surfaceId === 'custom' ? prev.muStatic : preset.muStatic,
-        muKinetic: surfaceId === 'custom' ? prev.muKinetic : preset.muKinetic,
-      })
-    );
+    const prev = paramsRef.current;
+    const next = sanitizeForceRampParams({
+      ...prev,
+      surfaceId,
+      muStatic: surfaceId === 'custom' ? prev.muStatic : preset.muStatic,
+      muKinetic: surfaceId === 'custom' ? prev.muKinetic : preset.muKinetic,
+    });
+    paramsRef.current = next;
+    setParams(next);
   }, []);
 
   const handleReset = useCallback(() => {
+    const resetMotion = createInitialMotionState(
+      paramsRef.current.initialPositionM
+    );
+    motionRef.current = resetMotion;
     setIsPlaying(false);
-    setMotion(createInitialMotionState(paramsRef.current.initialPositionM));
+    setMotion(resetMotion);
   }, []);
 
   const handleStepForward = useCallback(() => {
     setIsPlaying(false);
-    setMotion((prev) => {
-      if (prev.reachedBottom) {
-        const restarted = createInitialMotionState(
-          paramsRef.current.initialPositionM
-        );
-        return stepForceRampMotion(paramsRef.current, restarted, 0.1);
-      }
-      return stepForceRampMotion(paramsRef.current, prev, 0.1);
-    });
+    const current = motionRef.current;
+    const baseMotion = current.reachedBottom
+      ? createInitialMotionState(paramsRef.current.initialPositionM)
+      : current;
+    const next = stepForceRampMotion(paramsRef.current, baseMotion, 0.1);
+    motionRef.current = next;
+    setMotion(next);
   }, []);
 
   const handleTogglePlay = useCallback(() => {
-    setIsPlaying((prevPlaying) => {
-      if (prevPlaying) return false;
-      // If block already reached the bottom, reset to initialPositionM before playing again
-      setMotion((prevMotion) =>
-        prevMotion.reachedBottom
-          ? createInitialMotionState(paramsRef.current.initialPositionM)
-          : prevMotion
+    if (isPlaying) {
+      setIsPlaying(false);
+      return;
+    }
+    if (motionRef.current.reachedBottom) {
+      const restarted = createInitialMotionState(
+        paramsRef.current.initialPositionM
       );
-      return true;
-    });
-  }, []);
+      motionRef.current = restarted;
+      setMotion(restarted);
+    }
+    setIsPlaying(true);
+  }, [isPlaying]);
 
   // Main physics simulation loop (60fps rAF normally; discrete 250ms interval in simplified/reduced-motion mode)
   useEffect(() => {
@@ -198,13 +230,17 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
 
     if (effectiveSimplifiedMode) {
       const intervalId = window.setInterval(() => {
-        setMotion((prev) => {
-          const next = stepForceRampMotion(paramsRef.current, prev, 0.25);
-          if (next.reachedBottom) {
-            setIsPlaying(false);
-          }
-          return next;
-        });
+        const next = stepForceRampMotion(
+          paramsRef.current,
+          motionRef.current,
+          0.25
+        );
+        motionRef.current = next;
+        setMotion(next);
+        if (next.reachedBottom) {
+          window.clearInterval(intervalId);
+          setIsPlaying(false);
+        }
       }, 250);
       return () => window.clearInterval(intervalId);
     }
@@ -216,16 +252,15 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
       const dtSec = Math.min((now - lastTimestamp) / 1000, 0.05);
       lastTimestamp = now;
 
-      let shouldStop = false;
-      setMotion((prev) => {
-        const next = stepForceRampMotion(paramsRef.current, prev, dtSec);
-        if (next.reachedBottom) {
-          shouldStop = true;
-        }
-        return next;
-      });
+      const next = stepForceRampMotion(
+        paramsRef.current,
+        motionRef.current,
+        dtSec
+      );
+      motionRef.current = next;
+      setMotion(next);
 
-      if (shouldStop) {
+      if (next.reachedBottom) {
         setIsPlaying(false);
         return;
       }
@@ -278,7 +313,7 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
           <h3 className="text-2xl sm:text-3xl font-extrabold text-[#17243B] tracking-tight">
             Force &amp; Ramp Friction Simulator
           </h3>
-          <p className="text-sm sm:text-base font-semibold text-[#16A6A0]">
+          <p className="text-sm sm:text-base font-semibold text-[#0F766E]">
             {tierGuide.labSubtitle}
           </p>
         </div>
@@ -288,10 +323,17 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
           activeTier={activeTier}
           onChangeTier={handleTierChange}
           ariaLabel="Select learning level for Force and Ramp Friction simulation"
+          idPrefix="force-ramp"
+          panelId="force-ramp-tabpanel"
         />
 
         {/* Introduction & Learning Objectives Split */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2 border-t border-[#E6EBF2]">
+        <div
+          id="force-ramp-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`force-ramp-tab-${activeTier}`}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2 border-t border-[#E6EBF2]"
+        >
           <div className="lg:col-span-6 space-y-2">
             <div className="text-xs font-semibold text-[#17243B]">
               Experiment Introduction
@@ -365,29 +407,29 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
               onStepForward={handleStepForward}
               onReset={handleReset}
               onToggleSimplifiedMode={() =>
-                setManualSimplifiedMode((prev) => !prev)
+                setSimplifiedModeOverride((prev) => !(prev ?? reduceMotion))
               }
             />
 
             {/* Vector Display Toggles */}
             <div className="pt-3 border-t border-[#E6EBF2] flex flex-wrap items-center gap-4 text-xs">
-              <label className="inline-flex items-center gap-2 font-semibold text-[#17243B] cursor-pointer">
+              <label className="min-h-[36px] inline-flex items-center gap-2 font-semibold text-[#17243B] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={showForceVectors}
                   onChange={(e) => setShowForceVectors(e.target.checked)}
-                  className="w-4 h-4 accent-[#315BE8] rounded cursor-pointer"
+                  className="w-4 h-4 accent-[#315BE8] rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] focus-visible:ring-offset-2"
                 />
                 <span>Show Force Arrows</span>
               </label>
 
               {activeTier !== 'explorer' && (
-                <label className="inline-flex items-center gap-2 font-semibold text-[#17243B] cursor-pointer">
+                <label className="min-h-[36px] inline-flex items-center gap-2 font-semibold text-[#17243B] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showComponents}
                     onChange={(e) => setShowComponents(e.target.checked)}
-                    className="w-4 h-4 accent-[#315BE8] rounded cursor-pointer"
+                    className="w-4 h-4 accent-[#315BE8] rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] focus-visible:ring-offset-2"
                   />
                   <span>Show Gravity Components (F∥ &amp; F⊥)</span>
                 </label>
@@ -397,13 +439,16 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
 
           {/* Live Dynamic Explanation ("What Happened & Why") */}
           <div className="rounded-xl bg-white border border-[#E6EBF2] p-5 space-y-2">
-            <div className="text-xs font-mono font-semibold text-[#16A6A0] uppercase">
+            <div className="text-xs font-mono font-semibold text-[#0F766E] uppercase">
               Live Observation · What Is Happening Right Now
             </div>
-            <h4 className="text-base sm:text-lg font-bold text-[#17243B]">
+            <h4
+              aria-live="polite"
+              className="text-base sm:text-lg font-bold text-[#17243B]"
+            >
               {dynamicExplanation.headline}
             </h4>
-            <p className="text-sm text-[#64748B] leading-relaxed">
+            <p className="text-sm text-[#475569] leading-relaxed">
               {dynamicExplanation.body}
             </p>
           </div>
@@ -464,7 +509,9 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[#64748B]">Current Speed</div>
+                  <div className="text-[#475569]">
+                    {motion.reachedBottom ? 'Arrival Speed (at 10 m)' : 'Current Speed'}
+                  </div>
                   <div className="text-base font-mono font-bold tabular-nums text-[#315BE8]">
                     {motion.velocityMs.toFixed(1)} m/s
                   </div>
@@ -514,7 +561,9 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-white border border-[#E6EBF2]">
-                  <div className="text-[11px] text-[#64748B]">Velocity (v)</div>
+                  <div className="text-[11px] text-[#475569]">
+                    {motion.reachedBottom ? 'Arrival Speed (at 10 m)' : 'Velocity (v)'}
+                  </div>
                   <div className="text-base font-mono font-bold tabular-nums text-[#17243B]">
                     {motion.velocityMs.toFixed(2)} m/s
                   </div>
@@ -574,10 +623,10 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-white border border-[#E6EBF2]">
-                  <div className="text-[11px] font-mono text-[#64748B]">
+                  <div className="text-[11px] font-mono text-[#475569]">
                     f_k = μ_k·N
                   </div>
-                  <div className="text-sm font-mono font-bold tabular-nums text-[#D97706]">
+                  <div className="text-sm font-mono font-bold tabular-nums text-[#B45309]">
                     {snapshot.kineticFrictionN.toFixed(2)} N
                   </div>
                 </div>
@@ -916,8 +965,9 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
 
           <button
             type="button"
+            aria-expanded={showChallengeHint}
             onClick={() => setShowChallengeHint((prev) => !prev)}
-            className="text-xs font-semibold text-[#315BE8] hover:text-[#2548C9] cursor-pointer"
+            className="min-h-[36px] px-2.5 py-1 rounded-md text-xs font-semibold text-[#315BE8] hover:text-[#2548C9] hover:bg-[#EEF3FF] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
           >
             {showChallengeHint ? 'Hide Hint' : 'Need a Hint?'}
           </button>
@@ -928,13 +978,16 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
         </p>
 
         {showChallengeHint && (
-          <p className="text-xs text-[#64748B] bg-[#F6F9FF] border border-[#E6EBF2] rounded-lg p-3">
+          <p className="text-xs text-[#475569] bg-[#F6F9FF] border border-[#E6EBF2] rounded-lg p-3">
             <strong className="text-[#17243B]">Hint: </strong>
             {tierGuide.challenge.hint}
           </p>
         )}
 
-        <div className="pt-2 border-t border-[#E6EBF2] flex items-start gap-2 text-xs sm:text-sm font-medium text-[#17243B]">
+        <div
+          aria-live="polite"
+          className="pt-2 border-t border-[#E6EBF2] flex items-start gap-2 text-xs sm:text-sm font-medium text-[#17243B]"
+        >
           {challengeStatus.completed ? (
             <CheckCircle2
               className="w-4 h-4 text-[#0F766E] shrink-0 mt-0.5"

@@ -1530,13 +1530,20 @@ export const CURRICULUM_TOPIC_SCAFFOLDS: readonly CurriculumTopicScaffold[] = [
     interactiveActivitySlots: [
       {
         id: 'slot-bio-osmosis-membrane',
-        title: 'Interactive Cell Membrane & Osmosis Model',
+        title: 'Interactive Cell Membrane, Diffusion & Osmosis Lab',
         activityType: 'biological-model',
         targetAgeGroups: ['explorer', 'discoverer', 'innovator'],
-        status: 'planned',
+        status: 'available',
+        existingHref: '/learn/biology#cell-membrane-lab',
         summary:
-          'Adjust external salt concentration around a plant or animal cell to watch water flux, turgor pressure, and stomatal opening.',
-        interactiveVariables: ['External Salinity (%)', 'Cell Type (Plant / Animal)', 'Humidity'],
+          'Manipulate intracellular and extracellular solute concentrations, water availability, membrane permeability, and simulation speed to observe diffusion, osmosis, tonicity, and dynamic equilibrium live.',
+        interactiveVariables: [
+          'Inside Solute (%)',
+          'Outside Solute (%)',
+          'Water Availability',
+          'Membrane Permeability',
+          'Simulation Speed',
+        ],
       },
     ],
   },

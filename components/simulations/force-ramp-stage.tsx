@@ -37,11 +37,11 @@ export interface ForceRampStageProps {
 }
 
 const VIEW_W = 760;
-const VIEW_H = 440;
-const GROUND_Y = 388;
+const VIEW_H = 472;
+const GROUND_Y = 356;
 const HINGE_X = 610;
 const HINGE_Y = GROUND_Y;
-const RAMP_PX = 365;
+const RAMP_PX = 345;
 
 function f2(n: number): string {
   return Number.isFinite(n) ? n.toFixed(2) : '0.00';
@@ -79,8 +79,8 @@ function VectorArrow({
 
   const x2 = x1 + dx;
   const y2 = y1 + dy;
-  const lx = x2 + labelDx;
-  const ly = y2 + labelDy;
+  const lx = Math.min(VIEW_W - 44, Math.max(44, x2 + labelDx));
+  const ly = Math.min(VIEW_H - 12, Math.max(18, y2 + labelDy));
 
   return (
     <g>
@@ -284,7 +284,11 @@ export function ForceRampStage({
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
           className="w-full h-auto block select-none"
           role="img"
-          aria-label={`Interactive 2D inclined plane at ${params.angleDeg} degrees with a ${params.massKg.toFixed(1)} kg block on ${surface.label} at ${motion.positionM.toFixed(1)} meters along a 10 meter ramp.`}
+          aria-label={
+            tier === 'explorer'
+              ? `2D inclined plane at ${params.angleDeg} degrees with a ${params.massKg.toFixed(1)} kg block on ${surface.explorerLabel} at ${motion.positionM.toFixed(1)} of 10 meters. Status: ${regimeBanner.text}. Speed: ${motion.velocityMs.toFixed(1)} meters per second.`
+              : `2D inclined plane at ${params.angleDeg} degrees with a ${params.massKg.toFixed(1)} kg block on ${surface.label} at ${motion.positionM.toFixed(1)} of 10 meters. Status: ${regimeBanner.text}. Downhill pull ${snapshot.gravityParallelN.toFixed(1)} N, friction ${snapshot.activeFrictionN.toFixed(1)} N, net force ${snapshot.netForceN.toFixed(1)} N, speed ${motion.velocityMs.toFixed(2)} m/s.`
+          }
         >
           <defs>
             {/* Subtle scientific drafting grid */}
@@ -335,7 +339,7 @@ export function ForceRampStage({
               markerHeight="6.5"
               orient="auto-start-reverse"
             >
-              <path d="M 0 1 L 9 5 L 0 9 z" fill="#D97706" />
+              <path d="M 0 1 L 9 5 L 0 9 z" fill="#B45309" />
             </marker>
             <marker
               id="arrow-net"
@@ -547,8 +551,8 @@ export function ForceRampStage({
             strokeWidth="2.2"
           />
 
-          {/* Motion Trail Dots behind block when moving (suppressed in simplified mode) */}
-          {!isSimplifiedMode && motion.velocityMs > 0.1 && (
+          {/* Motion Trail Dots behind block when actively moving (suppressed in simplified mode or once stopped at bottom) */}
+          {!isSimplifiedMode && !motion.reachedBottom && motion.velocityMs > 0.1 && (
             <g opacity="0.55">
               {[1, 2, 3].map((step) => {
                 const trailDist = Math.max(usableStartPx, distAlongRampPx - step * 18);
@@ -711,7 +715,7 @@ export function ForceRampStage({
                   y1={contactY}
                   dx={-ux * frictionLen}
                   dy={-uy * frictionLen}
-                  color="#D97706"
+                  color="#B45309"
                   markerId="arrow-friction"
                   label={
                     tier === 'explorer'
@@ -757,7 +761,7 @@ export function ForceRampStage({
             </span>
           )}
           <span className="inline-flex items-center gap-1.5 font-medium text-[#17243B]">
-            <span className="w-3 h-0.5 bg-[#D97706] inline-block" aria-hidden="true" />
+            <span className="w-3 h-0.5 bg-[#B45309] inline-block" aria-hidden="true" />
             <span>{tier === 'explorer' ? 'Friction' : 'Friction (f_s / f_k)'}</span>
           </span>
           {tier !== 'explorer' && (

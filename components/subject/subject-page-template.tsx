@@ -33,6 +33,7 @@ import {
 import {getProjectBySlug} from '@/lib/projects-data';
 import {getResourceArticleBySlug} from '@/lib/resources-data';
 import {ForceRampLab} from '@/components/simulations/force-ramp-lab';
+import {CellMembraneLab} from '@/components/simulations/cell-membrane-lab';
 
 export interface SubjectPageTemplateProps {
   subject: SubjectPageContent;
@@ -1016,6 +1017,28 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
               />
 
               <ForceRampLab initialTier={activeTier} />
+            </div>
+          </section>
+        )}
+
+        {/* =====================================================================
+            4C. INTERACTIVE BIOLOGY LAB — CELL MEMBRANE, DIFFUSION & OSMOSIS (Biology Only)
+           ===================================================================== */}
+        {subject.slug === 'biology' && (
+          <section
+            id="cell-membrane-lab"
+            className="py-16 sm:py-24 bg-[#FAF9F6] border-b border-[#E6EBF2]"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+              <SectionHeading
+                index="LAB"
+                kicker="Interactive Biology Simulation"
+                kickerTone="secondary"
+                title="Explore Cell Membranes, Diffusion & Osmosis Live"
+                description="Predict what will happen, adjust solutes inside and outside the cell, change selective membrane permeability, and observe water and particle movement across Explorer, Discoverer, and Innovator levels."
+              />
+
+              <CellMembraneLab initialTier={activeTier} />
             </div>
           </section>
         )}
