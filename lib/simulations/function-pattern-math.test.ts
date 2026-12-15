@@ -74,10 +74,10 @@ test('2. Linear function y = mx + b across positive, negative, and zero slopes &
   assert.equal(zeroSlopePos.equationText, 'y = 4');
   assert.equal(zeroSlopePos.slopeTriangle, null);
 
-  // Zero slope & zero intercept (y = 0, entire x-axis)
+  // Zero slope & zero intercept (y = 0, entire x-axis — constant zero, NOT non-zero proportional scaling)
   const zeroBoth = computeFunctionPatternSnapshot({slope: 0, intercept: 0}, 5, [-1, 0, 1]);
   assert.equal(zeroBoth.slopeType, 'zero');
-  assert.equal(zeroBoth.isProportional, true);
+  assert.equal(zeroBoth.isProportional, false);
   assert.equal(zeroBoth.xInterceptKind, 'all-real');
   assert.equal(zeroBoth.equationText, 'y = 0');
 
@@ -255,4 +255,103 @@ test('7. Guided challenges, presets, and all 3 age-tier guides evaluate accurate
     const expl = generateFunctionPatternExplanation(tier, snap, 'initial');
     assert.ok(expl.headline.length > 5 && expl.body.length > 20);
   }
+});
+
+test('8. Stage 9.1 QA Regression: Four-quadrant SVG orientation, tight round-trip (< 0.002), and extreme slope-triangle bounds', () => {
+  const originSvg = worldToSvgPoint({x: 0, y: 0}, GRAPH_BOUNDS_STANDARD, GRAPH_PLOT_RECT);
+
+  // Verify all 4 quadrants map to exact mathematical screen directions (+x right, +y up => smaller SVG y)
+  const q1 = worldToSvgPoint({x: 3, y: 4}, GRAPH_BOUNDS_STANDARD, GRAPH_PLOT_RECT);
+  const q2 = worldToSvgPoint({x: -3, y: 4}, GRAPH_BOUNDS_STANDARD, GRAPH_PLOT_RECT);
+  const q3 = worldToSvgPoint({x: -3, y: -4}, GRAPH_BOUNDS_STANDARD, GRAPH_PLOT_RECT);
+  const q4 = worldToSvgPoint({x: 3, y: -4}, GRAPH_BOUNDS_STANDARD, GRAPH_PLOT_RECT);
+  assert.ok(q1.x > originSvg.x && q1.y < originSvg.y, 'Q1 (+,+) must be upper-right of origin');
+  assert.ok(q2.x < originSvg.x && q2.y < originSvg.y, 'Q2 (-,+) must be upper-left of origin');
+  assert.ok(q3.x < originSvg.x && q3.y > originSvg.y, 'Q3 (-,-) must be lower-left of origin');
+  assert.ok(q4.x > originSvg.x && q4.y > originSvg.y, 'Q4 (+,-) must be lower-right of origin');
+
+  // Tight documented round-trip accuracy (< 0.002 world units across corners, origin, and decimals)
+  const precisionPoints = [
+    {x: 0, y: 0},
+    {x: -8, y: -10},
+    {x: 8, y: 10},
+    {x: -6.25, y: 7.75},
+    {x: 4.5, y: -9.25},
+  ];
+  for (const pt of precisionPoints) {
+    const svgPt = worldToSvgPoint(pt, GRAPH_BOUNDS_STANDARD, GRAPH_PLOT_RECT);
+    const back = svgToWorldPoint(svgPt, GRAPH_BOUNDS_STANDARD, GRAPH_PLOT_RECT);
+    assert.ok(
+      Math.abs(back.x - pt.x) < 0.002,
+      `x round-trip exceeded 0.002 tolerance: ${pt.x} -> ${back.x}`
+    );
+    assert.ok(
+      Math.abs(back.y - pt.y) < 0.002,
+      `y round-trip exceeded 0.002 tolerance: ${pt.y} -> ${back.y}`
+    );
+  }
+
+  // Extreme slope + extreme intercept combinations must still produce valid in-bounds lines & slope triangles
+  const extremeRules = [
+    {slope: 5, intercept: 8},
+    {slope: -5, intercept: -8},
+    {slope: 5, intercept: -8},
+    {slope: -5, intercept: 8},
+    {slope: 1, intercept: 8},
+    {slope: -1, intercept: -8},
+    {slope: 0.25, intercept: 8},
+  ];
+  for (const rule of extremeRules) {
+    const seg = computeClippedLineSegment(rule, GRAPH_BOUNDS_STANDARD);
+    assert.ok(seg !== null, `Line ${formatLinearEquation(rule)} should be visible in standard window`);
+    for (const end of [seg.start, seg.end]) {
+      assert.ok(end.x >= GRAPH_BOUNDS_STANDARD.xMin && end.x <= GRAPH_BOUNDS_STANDARD.xMax);
+      assert.ok(end.y >= GRAPH_BOUNDS_STANDARD.yMin && end.y <= GRAPH_BOUNDS_STANDARD.yMax);
+      assert.ok(
+        Math.abs(end.y - (rule.slope * end.x + rule.intercept)) < 1e-3,
+        `Clipped endpoint (${end.x}, ${end.y}) drifted off ${formatLinearEquation(rule)}`
+      );
+    }
+
+    const tri = computeSlopeTriangle(rule, GRAPH_BOUNDS_STANDARD);
+    assert.ok(tri !== null, `Slope triangle for ${formatLinearEquation(rule)} must fit in window`);
+    assert.ok(Math.abs(tri.rise / tri.run - rule.slope) < 1e-6);
+    assert.ok(tri.p1.x >= GRAPH_BOUNDS_STANDARD.xMin && tri.p2.x <= GRAPH_BOUNDS_STANDARD.xMax);
+    assert.ok(tri.p1.y >= GRAPH_BOUNDS_STANDARD.yMin && tri.p1.y <= GRAPH_BOUNDS_STANDARD.yMax);
+    assert.ok(tri.p2.y >= GRAPH_BOUNDS_STANDARD.yMin && tri.p2.y <= GRAPH_BOUNDS_STANDARD.yMax);
+  }
+});
+
+test('9. Stage 9.1 QA Regression: Proportionality rigor, x = 0 ratio safety, symmetric negative decimals, and phrasing', () => {
+  // Proportional requires b === 0 AND m !== 0
+  assert.equal(computeFunctionPatternSnapshot({slope: 2, intercept: 0}, 1, [-1, 0, 1]).isProportional, true);
+  assert.equal(computeFunctionPatternSnapshot({slope: -0.5, intercept: 0}, 2, [-2, 0, 2]).isProportional, true);
+  assert.equal(computeFunctionPatternSnapshot({slope: 0, intercept: 0}, 0, [-1, 0, 1]).isProportional, false);
+  assert.equal(computeFunctionPatternSnapshot({slope: 2, intercept: 0.5}, 1, [-1, 0, 1]).isProportional, false);
+  assert.equal(computeFunctionPatternSnapshot({slope: 0, intercept: 5}, 1, [-1, 0, 1]).isProportional, false);
+
+  // Explicit x = 0 ratio safety (never NaN or Infinity)
+  const tableWithZero = generateFunctionTable({slope: 3, intercept: 2}, [-2, 0, 2]);
+  assert.equal(tableWithZero[1].x, 0);
+  assert.equal(tableWithZero[1].y, 2);
+  assert.equal(tableWithZero[1].ratioYOverX, null);
+
+  // Symmetric negative floating-point cleanup & en-dash input support
+  assert.equal(cleanMathNumber(-0.1 - 0.2), -0.3);
+  assert.equal(cleanMathNumber(-1.005, 2), -1.01);
+  assert.equal(cleanMathNumber(1.005, 2), 1.01);
+  assert.equal(parseSafeNumericInput('–3.75'), -3.75);
+  assert.equal(parseSafeNumericInput('−0'), 0);
+
+  // Discoverer explanation phrasing for negative offset ("subtracts", not "adds −2") and y = 0
+  const negOffsetSnap = computeFunctionPatternSnapshot({slope: 2, intercept: -2}, 1, [0, 1, 2]);
+  const negExpl = generateFunctionPatternExplanation('discoverer', negOffsetSnap, 'intercept');
+  assert.ok(negExpl.body.includes('subtracts 2'), `Expected natural subtraction wording, got: ${negExpl.body}`);
+  assert.ok(!negExpl.body.includes('adds −2'), 'Must not say "adds −2"');
+
+  const zeroSnap = computeFunctionPatternSnapshot({slope: 0, intercept: 0}, 0, [-1, 0, 1]);
+  const zeroDiscExpl = generateFunctionPatternExplanation('discoverer', zeroSnap, 'initial');
+  assert.ok(zeroDiscExpl.body.includes('constant zero rule'));
+  const zeroInnExpl = generateFunctionPatternExplanation('innovator', zeroSnap, 'intercept');
+  assert.ok(zeroInnExpl.body.includes('constant zero line'));
 });

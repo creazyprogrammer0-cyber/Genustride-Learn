@@ -421,7 +421,7 @@ export const TOPIC_AGE_PROFILES: readonly TopicAgeProfile[] = [
   {
     topicId: 'computer-systems',
     disciplineSlug: 'technology',
-    applicableAgeGroups: ['discoverer', 'innovator'],
+    applicableAgeGroups: ['explorer', 'discoverer', 'innovator'],
     primaryAgeGroup: 'discoverer',
     prerequisites: [
       {
@@ -432,7 +432,7 @@ export const TOPIC_AGE_PROFILES: readonly TopicAgeProfile[] = [
       },
     ],
     calibrationNote:
-      'Input-process-output device thinking fits Discoverer (11–13); binary switches and analog-to-digital conversion fit Innovator (14–16).',
+      'Everyday ON/OFF (1 and 0) switches and AND/OR/NOT decision rules fit Explorer (8–10); truth tables and multi-gate circuits fit Discoverer (11–13); Boolean algebra, universal gates, and binary adders fit Innovator (14–16).',
   },
   {
     topicId: 'algorithms',
@@ -1944,6 +1944,143 @@ export const CURRICULUM_TOPIC_SCAFFOLDS: readonly CurriculumTopicScaffold[] = [
         summary:
           'Test step sequences, if/else thresholds, and noisy sensor spikes in a safe visual logic sandbox.',
         interactiveVariables: ['Sensor Input Value', 'Threshold Cutoff', 'Median Filter On/Off'],
+      },
+    ],
+  },
+
+  {
+    topicId: 'computer-systems',
+    disciplineSlug: 'technology',
+    title: 'Computer Systems, Binary Signals & Digital Logic Gates',
+    description:
+      'How computers turn simple ON/OFF electrical switches (1s and 0s) into logic gates, truth tables, combinational circuits, and binary arithmetic.',
+    applicableAgeGroups: ['explorer', 'discoverer', 'innovator'],
+    primaryAgeGroup: 'discoverer',
+    prerequisites: [
+      {
+        label: 'Electricity & Switches',
+        disciplineSlug: 'physics',
+        topicId: 'electricity',
+        note: 'Digital logic gates are built from fast electronic switches representing 0 (OFF) and 1 (ON).',
+      },
+    ],
+    coreConcepts: [
+      'Binary signals use two clean states: 0 (OFF / LOW) and 1 (ON / HIGH)',
+      'Logic gates (AND, OR, NOT, NAND, NOR, XOR, XNOR) combine inputs using exact rules',
+      'Truth tables record every possible input combination and its deterministic output',
+      'Multi-gate combinational circuits chain gate outputs into downstream gates to solve real tasks',
+      'Half Adders and Full Adders use XOR and AND/OR gates to perform binary addition inside CPUs',
+    ],
+    crossDisciplineConnections: [
+      {
+        disciplineSlug: 'physics',
+        connection: 'Transistors act as microscopic voltage-controlled switches that physically implement 0 and 1 states.',
+      },
+      {
+        disciplineSlug: 'mathematics',
+        connection: 'Boolean algebra, De Morgan’s laws, and base-2 binary place values govern digital circuit equivalence and simplification.',
+      },
+    ],
+    tiers: {
+      explorer: {
+        ageGroup: 'explorer',
+        learningObjective:
+          'Predict how everyday ON (1) and OFF (0) switches control output lights through AND, OR, and NOT gates.',
+        explanation:
+          'Inside every phone, tablet, and robot are millions of tiny switches that can only be ON (1) or OFF (0). Groups of switches form simple decision makers called logic gates. An AND gate turns a light ON only when both switches are ON, like a vault needing two keys. An OR gate turns the light ON if either switch is ON, like two hallway light buttons. A NOT gate flips the signal to its opposite, turning a night-light ON when sunlight turns OFF.',
+        keyConceptTakeaway:
+          'Computers make smart decisions by combining simple 1 (ON) and 0 (OFF) switches with AND, OR, and NOT rules.',
+        keyTerms: [
+          {term: 'Binary Signal (1 / 0)', meaning: 'A simple message that can only be ON (1) or OFF (0).'},
+          {term: 'Logic Gate', meaning: 'A tiny decision block that checks input switches and decides whether the output turns ON or OFF.'},
+          {term: 'Inverter (NOT Gate)', meaning: 'A gate that flips a signal to its opposite: ON becomes OFF, and OFF becomes ON.'},
+        ],
+        practicalActivity: {
+          title: 'Two-Key Vault & Night-Light Switch Test',
+          duration: '15 mins',
+          summary:
+            'Open the Logic Gates & Digital Circuits Explorer below on Explorer level, test every switch pair on AND, OR, and NOT gates, and predict whether the light turns ON before flipping the switch.',
+        },
+        knowledgeCheck: {
+          prompt:
+            'If a two-key vault uses an AND gate and Key A is ON (1) while Key B is OFF (0), will the vault light turn ON?',
+          answerExplanation:
+            'No — an AND gate turns ON (1) only when both Key A AND Key B are ON at the same time.',
+        },
+      },
+      discoverer: {
+        ageGroup: 'discoverer',
+        learningObjective:
+          'Construct and read truth tables for AND, OR, NOT, NAND, NOR, and XOR gates, and trace signals through multi-gate circuits.',
+        explanation:
+          'A truth table lists every possible combination of 0 and 1 inputs so you can verify a gate or circuit with complete certainty. Beyond AND, OR, and NOT, engineers use NAND (NOT-AND), NOR (NOT-OR), and XOR (Exclusive OR, which outputs 1 only when inputs differ). Connecting one gate’s output wire into the next gate’s input builds multi-gate decision systems — like a room alarm that triggers when a window OR door opens AND the disable switch is NOT active.',
+        keyConceptTakeaway:
+          'Truth tables map every input combination to an exact output, and chaining gates together creates multi-step digital decisions.',
+        keyTerms: [
+          {term: 'Truth Table', meaning: 'A complete table showing the output bit for every possible combination of binary input switches.'},
+          {term: 'XOR Gate', meaning: 'Exclusive OR — outputs 1 when the two inputs are different (0,1 or 1,0) and 0 when they match.'},
+          {term: 'Signal Propagation', meaning: 'Tracing 0 and 1 outputs from stage-1 gates along wires into stage-2 and stage-3 gates.'},
+        ],
+        practicalActivity: {
+          title: 'Smart Room Alarm Multi-Gate Truth Table Audit',
+          duration: '25 mins',
+          summary:
+            'Switch the Logic Gates & Digital Circuits Explorer to Discoverer level, load the Smart Room Alarm circuit, and click through all 8 rows of its truth table to see how the NOT gate overrides the OR gate.',
+        },
+        knowledgeCheck: {
+          prompt:
+            'How does connecting an AND gate directly into a NOT gate compare to a single NAND gate?',
+          answerExplanation:
+            'They have identical truth tables: both output 0 only when both inputs are 1, and output 1 for all other combinations.',
+        },
+      },
+      innovator: {
+        ageGroup: 'innovator',
+        learningObjective:
+          'Apply Boolean algebra, De Morgan’s laws, universal NAND/NOR constructions, circuit simplification, and Half/Full Adder binary arithmetic.',
+        explanation:
+          'Combinational digital hardware is governed by Boolean algebra. Because NAND and NOR are functionally complete (universal), any logic gate or processor block can be fabricated purely from NAND cells — for example, ¬(¬A · ¬B) = A + B via De Morgan’s theorem. Combining XOR (for the Sum bit, 2⁰) with AND/OR (for the Carry bit, 2¹) turns pure logic gates into Half Adders and Full Adders that execute binary addition (A + B + Cin = {Cout, Sum}) at the heart of every CPU arithmetic logic unit.',
+        keyConceptTakeaway:
+          'Boolean identities simplify gate count, universal NAND/NOR gates can build any logic function, and XOR + AND/OR networks perform binary arithmetic.',
+        keyTerms: [
+          {term: 'Universal Gate (NAND / NOR)', meaning: 'A functionally complete gate that alone can construct NOT, AND, OR, and any combinational circuit.'},
+          {term: 'De Morgan’s Laws', meaning: 'Boolean dualities stating ¬(A · B) = ¬A + ¬B and ¬(A + B) = ¬A · ¬B.'},
+          {term: 'Half / Full Adder', meaning: 'Combinational arithmetic circuits using XOR and AND/OR gates to add binary bits and propagate a Carry bit.'},
+        ],
+        practicalActivity: {
+          title: 'Full Adder Signal Trace & Boolean Simplification Lab',
+          duration: '35 mins',
+          summary:
+            'In the Logic Gates & Digital Circuits Explorer (Innovator level), step gate-by-gate through 1 + 1 + 1 = 11₂ on the Full Adder, verify the 3-NAND universal OR circuit, and prove why (A·B)+(A·¬B) reduces to A.',
+        },
+        knowledgeCheck: {
+          prompt:
+            'In a Full Adder with A = 1, B = 1, and Cin = 1, what are the binary values of Carry Out (Cout) and Sum?',
+          answerExplanation:
+            '1 + 1 + 1 = 3 in decimal, which is 11₂ in binary: Cout (2¹) = 1 and Sum (2⁰) = 1.',
+        },
+      },
+    },
+    relatedProjectSlugs: ['microcontroller-ultrasonic-distance-logger'],
+    relatedResourceSlugs: [
+      'how-sensors-turn-the-physical-world-into-digital-decisions',
+    ],
+    interactiveActivitySlots: [
+      {
+        id: 'slot-tech-digital-logic-explorer',
+        title: 'Logic Gates & Digital Circuits Explorer',
+        activityType: 'computing-exercise',
+        targetAgeGroups: ['explorer', 'discoverer', 'innovator'],
+        status: 'available',
+        existingHref: '/learn/technology#digital-logic-lab',
+        summary:
+          'Flip binary switches (0 and 1), trace signals through AND/OR/NOT/NAND/NOR/XOR/XNOR gates, inspect live truth tables, verify De Morgan universal NAND circuits, and run Half and Full Adders.',
+        interactiveVariables: [
+          'Input Switches (0 / 1)',
+          'Gate & Circuit Architecture',
+          'Step-by-Step Signal Trace',
+          'Truth Table & Binary Addition',
+        ],
       },
     ],
   },

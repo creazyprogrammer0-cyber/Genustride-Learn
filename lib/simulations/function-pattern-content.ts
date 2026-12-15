@@ -421,9 +421,15 @@ export function generateFunctionPatternExplanation(
   }
 
   if (tier === 'discoverer') {
+    const offsetVerb =
+      b > 0
+        ? `adds ${formatMathNumber(b)}`
+        : `subtracts ${formatMathNumber(Math.abs(b))}`;
     const propText = snapshot.isProportional
-      ? `Because the starting offset is 0, the line passes right through (0, 0) — a PROPORTIONAL relationship where Output ÷ Input is always ${formatSignedDisplay(m)}.`
-      : `Because the rule adds ${formatSignedDisplay(b)}, it crosses the y-axis at (0, ${formatSignedDisplay(b)}) instead of (0, 0) — making it NON-PROPORTIONAL.`;
+      ? `Because the starting offset is 0 and the multiplier is non-zero, the line passes right through (0, 0) — a PROPORTIONAL relationship where Output ÷ Input is always ${formatSignedDisplay(m)} (for x ≠ 0).`
+      : m === 0 && b === 0
+        ? 'Because both the multiplier and starting offset are 0, every input produces Output = 0 along the horizontal x-axis — a constant zero rule rather than proportional scaling.'
+        : `Because the rule ${offsetVerb}, it crosses the y-axis at (0, ${formatSignedDisplay(b)}) instead of (0, 0) — making it NON-PROPORTIONAL.`;
 
     if (lastChangedField === 'slope') {
       return {
@@ -458,6 +464,12 @@ export function generateFunctionPatternExplanation(
         ? 'lies along the entire x-axis'
         : 'no x-intercept (parallel to the x-axis)';
 
+  const proportionalityNote = snapshot.isProportional
+    ? 'proportional through the origin'
+    : m === 0 && b === 0
+      ? 'constant zero line along the x-axis (zero slope)'
+      : 'non-proportional vertical shift';
+
   if (lastChangedField === 'slope') {
     return {
       headline: `${snapshot.equationText} — Slope m Controls Rate of Change`,
@@ -467,7 +479,7 @@ export function generateFunctionPatternExplanation(
   if (lastChangedField === 'intercept') {
     return {
       headline: `${snapshot.equationText} — Intercept b Translates the Graph Vertically`,
-      body: `Adjusting b shifted the entire line vertically to cross the y-axis at (0, ${formatSignedDisplay(b)}) while keeping slope m = ${formatSignedDisplay(m)} constant (${snapshot.isProportional ? 'proportional through the origin' : 'non-proportional vertical shift'}).`,
+      body: `Adjusting b shifted the entire line vertically to cross the y-axis at (0, ${formatSignedDisplay(b)}) while keeping slope m = ${formatSignedDisplay(m)} constant (${proportionalityNote}).`,
     };
   }
   return {

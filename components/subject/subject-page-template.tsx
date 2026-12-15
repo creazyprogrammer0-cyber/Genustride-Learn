@@ -36,6 +36,7 @@ import {ForceRampLab} from '@/components/simulations/force-ramp-lab';
 import {CellMembraneLab} from '@/components/simulations/cell-membrane-lab';
 import {StatesOfMatterLab} from '@/components/simulations/states-of-matter-lab';
 import {FunctionPatternLab} from '@/components/simulations/function-pattern-lab';
+import {DigitalLogicLab} from '@/components/simulations/digital-logic-lab';
 
 export interface SubjectPageTemplateProps {
   subject: SubjectPageContent;
@@ -1085,6 +1086,28 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
               />
 
               <FunctionPatternLab initialTier={activeTier} />
+            </div>
+          </section>
+        )}
+
+        {/* =====================================================================
+            4F. INTERACTIVE TECHNOLOGY LAB — LOGIC GATES & DIGITAL CIRCUITS (Technology Only)
+           ===================================================================== */}
+        {subject.slug === 'technology' && (
+          <section
+            id="digital-logic-lab"
+            className="py-16 sm:py-24 bg-[#FAF9F6] border-b border-[#E6EBF2]"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+              <SectionHeading
+                index="LAB"
+                kicker="Interactive Technology & Computing Simulation"
+                kickerTone="primary"
+                title="Explore Logic Gates, Binary Signals & Digital Circuits Live"
+                description="Operate binary switches (0 and 1), trace signals across logic gates and multi-stage circuits, inspect synchronized truth tables, verify universal NAND gates, and perform binary addition with Half and Full Adders across Explorer, Discoverer, and Innovator levels."
+              />
+
+              <DigitalLogicLab initialTier={activeTier} />
             </div>
           </section>
         )}

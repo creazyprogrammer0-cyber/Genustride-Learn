@@ -255,7 +255,9 @@ export const MATH_MODEL_ASSUMPTIONS: readonly {
 export function cleanMathNumber(value: number, maxDecimals = 6): number {
   if (!Number.isFinite(value)) return 0;
   const factor = Math.pow(10, maxDecimals);
-  const rounded = Math.round((value + Number.EPSILON) * factor) / factor;
+  const scaled = value * factor;
+  // Symmetric tiny nudge avoids IEEE-754 half-way bias equally for positive and negative values
+  const rounded = Math.round(scaled + Math.sign(scaled) * 1e-11) / factor;
   return Object.is(rounded, -0) || Math.abs(rounded) < 1e-10 ? 0 : rounded;
 }
 
@@ -300,7 +302,7 @@ export function clampFiniteMath(
  */
 export function parseSafeNumericInput(raw: string): number | null {
   if (typeof raw !== 'string') return null;
-  const normalized = raw.trim().replace(/−/g, '-');
+  const normalized = raw.trim().replace(/[−–]/g, '-');
   if (normalized.length === 0) return null;
   // Strictly accept finite decimal / integer syntax (rejects "12abc", "Infinity", "NaN", "1e999")
   if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(normalized)) {
@@ -557,30 +559,31 @@ export function computeSlopeTriangle(
   const {slope: m, intercept: b} = sanitizeRule(rule);
   if (m === 0) return null;
 
-  const run = Math.abs(m) <= 1 ? 2 : 1;
-  const rise = cleanMathNumber(m * run, 4);
+  const candidateRuns = Math.abs(m) <= 1 ? [2, 1] : [1];
+  const preferredAnchors = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7];
 
-  // Pick a clean integer anchor x near the center where both endpoints fit comfortably
-  const preferredAnchors = [0, 1, -1, 2, -2, 3, -3, -4, 4];
-  for (const x1 of preferredAnchors) {
-    const y1 = cleanMathNumber(m * x1 + b, 4);
-    const x2 = x1 + run;
-    const y2 = cleanMathNumber(y1 + rise, 4);
-    if (
-      x1 >= bounds.xMin + 0.5 &&
-      x2 <= bounds.xMax - 0.5 &&
-      y1 >= bounds.yMin + 0.5 &&
-      y1 <= bounds.yMax - 0.5 &&
-      y2 >= bounds.yMin + 0.5 &&
-      y2 <= bounds.yMax - 0.5
-    ) {
-      return {
-        p1: {x: x1, y: y1},
-        pCorner: {x: x2, y: y1},
-        p2: {x: x2, y: y2},
-        run,
-        rise,
-      };
+  for (const run of candidateRuns) {
+    const rise = cleanMathNumber(m * run, 4);
+    for (const x1 of preferredAnchors) {
+      const y1 = cleanMathNumber(m * x1 + b, 4);
+      const x2 = x1 + run;
+      const y2 = cleanMathNumber(y1 + rise, 4);
+      if (
+        x1 >= bounds.xMin + 0.5 &&
+        x2 <= bounds.xMax - 0.5 &&
+        y1 >= bounds.yMin + 0.5 &&
+        y1 <= bounds.yMax - 0.5 &&
+        y2 >= bounds.yMin + 0.5 &&
+        y2 <= bounds.yMax - 0.5
+      ) {
+        return {
+          p1: {x: x1, y: y1},
+          pCorner: {x: x2, y: y1},
+          p2: {x: x2, y: y2},
+          run,
+          rise,
+        };
+      }
     }
   }
   return null;
@@ -599,7 +602,8 @@ export function computeFunctionPatternSnapshot(
   const activeInputX = sanitizeInputX(rawActiveInputX);
   const activeOutputY = evaluateLinearFunction(rule, activeInputX);
   const slopeType = classifySlope(rule.slope);
-  const isProportional = rule.intercept === 0;
+  // Direct proportionality y = kx requires passing through (0, 0) with a non-zero constant of proportionality (m !== 0)
+  const isProportional = rule.intercept === 0 && rule.slope !== 0;
   const yIntercept: Point2D = {x: 0, y: rule.intercept};
 
   let xInterceptKind: 'single' | 'none' | 'all-real' = 'single';

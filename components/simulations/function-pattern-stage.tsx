@@ -12,7 +12,7 @@
  *   rise/run slope triangle, and axis intercept markers.
  */
 
-import React from 'react';
+import React, {useState} from 'react';
 import type {AgeGroupId} from '@/lib/learning-taxonomy';
 import {
   EXPLORER_RULE_PRESETS,
@@ -59,6 +59,7 @@ function ExplorerMachineStage({
   snapshot: FunctionPatternSnapshot;
   onSelectPoint: (x: number) => void;
 }) {
+  const [focusedStairIdx, setFocusedStairIdx] = useState<number | null>(null);
   const inputCount = Math.max(0, Math.round(snapshot.activeInputX));
   const outputCount = Math.round(snapshot.activeOutputY);
   const {slope: m, intercept: b} = snapshot.rule;
@@ -356,9 +357,15 @@ function ExplorerMachineStage({
       <svg
         viewBox="0 0 720 380"
         className="w-full h-auto block select-none"
-        role="img"
+        role="group"
         aria-label={`Pattern machine showing input ${formatMathNumber(inputCount)}, rule ${machineTitle}, and output ${formatSignedDisplay(outputCount)}`}
       >
+        <title>Pattern Number Machine</title>
+        <desc>
+          Interactive visual block machine applying the rule {machineTitle} to input{' '}
+          {formatMathNumber(inputCount)} to produce output{' '}
+          {formatSignedDisplay(outputCount)}, with five selectable pattern staircase columns below.
+        </desc>
         {/* Subtle studio dot grid backdrop */}
         <rect x={0} y={0} width={720} height={380} fill="#FAFBFD" />
 
@@ -367,11 +374,11 @@ function ExplorerMachineStage({
           x={24}
           y={24}
           fill="#475569"
-          fontSize={11.5}
+          fontSize={12}
           fontWeight={700}
-          letterSpacing="0.06em"
+          letterSpacing="0.05em"
         >
-          PATTERN NUMBER MACHINE · WATCH WHAT STAYS THE SAME &amp; WHAT CHANGES
+          PATTERN NUMBER MACHINE · SAME RULE EVERY TIME
         </text>
 
         {/* LEFT INPUT TRAY */}
@@ -578,7 +585,7 @@ function ExplorerMachineStage({
             fill="#64748B"
             fontSize={12}
           >
-            0 blocks left
+            0 output blocks
           </text>
         ) : (
           renderOutputBlocks()
@@ -625,21 +632,39 @@ function ExplorerMachineStage({
             row.y > 0 ? Math.max(8, Math.round((row.y / maxRowOutput) * barMaxH)) : 4;
           const barY = 330 - barH;
 
+          const isFocused = focusedStairIdx === idx;
+
           return (
             <g
               key={`stair-${row.index}`}
               role="button"
               tabIndex={0}
+              aria-pressed={isSelected}
               aria-label={`Test input ${formatMathNumber(row.x)} which produces output ${formatSignedDisplay(row.y)}`}
               onClick={() => onSelectPoint(row.x)}
+              onFocus={() => setFocusedStairIdx(idx)}
+              onBlur={() => setFocusedStairIdx((prev) => (prev === idx ? null : prev))}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   onSelectPoint(row.x);
                 }
               }}
-              className="cursor-pointer focus:outline-none"
+              className="cursor-pointer outline-none"
             >
+              {isFocused && (
+                <rect
+                  x={x0 - 3}
+                  y={255}
+                  width={colW + 6}
+                  height={102}
+                  rx={12}
+                  fill="none"
+                  stroke="#315BE8"
+                  strokeWidth={2.5}
+                  strokeDasharray="4 2"
+                />
+              )}
               <rect
                 x={x0}
                 y={258}
@@ -665,7 +690,7 @@ function ExplorerMachineStage({
                 y={barY - 5}
                 textAnchor="middle"
                 fill={isSelected ? '#1D43C6' : '#0F766E'}
-                fontSize={12}
+                fontSize={12.5}
                 fontWeight={800}
               >
                 {formatSignedDisplay(row.y)}
@@ -676,7 +701,7 @@ function ExplorerMachineStage({
                 y={346}
                 textAnchor="middle"
                 fill="#475569"
-                fontSize={11}
+                fontSize={12}
                 fontWeight={700}
               >
                 In: {formatMathNumber(row.x)}
@@ -701,6 +726,8 @@ export function FunctionPatternStage({
   revealedPredictionPoint = null,
   axisLabels = null,
 }: FunctionPatternStageProps) {
+  const [focusedPointKey, setFocusedPointKey] = useState<string | null>(null);
+
   if (tier === 'explorer') {
     return (
       <ExplorerMachineStage snapshot={snapshot} onSelectPoint={onSelectPoint} />
@@ -742,18 +769,52 @@ export function FunctionPatternStage({
       )
     : null;
 
-  // Smart badge placement so active (x, y) callout stays neatly inside plot rect
-  const activeBadgeOffset = activePointSvg
+  const clampBox = (val: number, min: number, max: number) =>
+    Math.min(Math.max(val, min), max);
+
+  const activePointLabel = `(${formatSignedDisplay(snapshot.activeInputX)}, ${formatSignedDisplay(snapshot.activeOutputY)})`;
+  const activeBadgeW = Math.max(94, Math.ceil(activePointLabel.length * 7.6 + 20));
+  const activeBadgeH = 24;
+  const activeBadgePos = activePointSvg
     ? {
-        dx: activePointSvg.x > rect.right - 115 ? -102 : 12,
-        dy: activePointSvg.y < rect.top + 38 ? 16 : -28,
+        x: clampBox(
+          activePointSvg.x > rect.right - activeBadgeW - 18
+            ? activePointSvg.x - activeBadgeW - 12
+            : activePointSvg.x + 12,
+          rect.left + 6,
+          rect.right - activeBadgeW - 6
+        ),
+        y: clampBox(
+          activePointSvg.y < rect.top + 38
+            ? activePointSvg.y + 14
+            : activePointSvg.y - activeBadgeH - 8,
+          rect.top + 6,
+          rect.bottom - activeBadgeH - 6
+        ),
       }
-    : {dx: 12, dy: -28};
+    : null;
 
   const yIntInBounds =
     snapshot.yIntercept.y >= bounds.yMin && snapshot.yIntercept.y <= bounds.yMax;
   const yIntSvg = yIntInBounds
     ? worldToSvgPoint(snapshot.yIntercept, bounds, rect)
+    : null;
+  const yIntLabel = `b: (0, ${formatSignedDisplay(snapshot.yIntercept.y)})`;
+  const yIntBadgeW = Math.max(96, Math.ceil(yIntLabel.length * 7 + 16));
+  const yIntNearActive =
+    yIntSvg !== null &&
+    activePointSvg !== null &&
+    Math.abs(yIntSvg.x - activePointSvg.x) < 28 &&
+    Math.abs(yIntSvg.y - activePointSvg.y) < 32;
+  const yIntBadgePos = yIntSvg
+    ? {
+        x: clampBox(
+          yIntNearActive ? yIntSvg.x - yIntBadgeW - 10 : yIntSvg.x + 10,
+          rect.left + 6,
+          rect.right - yIntBadgeW - 6
+        ),
+        y: clampBox(yIntSvg.y - 11, rect.top + 6, rect.bottom - 26),
+      }
     : null;
 
   const xIntInBounds =
@@ -765,6 +826,21 @@ export function FunctionPatternStage({
     xIntInBounds && snapshot.xInterceptX !== null
       ? worldToSvgPoint({x: snapshot.xInterceptX, y: 0}, bounds, rect)
       : null;
+  const xIntLabel =
+    snapshot.xInterceptX !== null
+      ? `x-int (${formatSignedDisplay(snapshot.xInterceptX)}, 0)`
+      : '';
+  const xIntBadgeW = Math.max(106, Math.ceil(xIntLabel.length * 6.9 + 16));
+  const xIntBadgePos = xIntSvg
+    ? {
+        x: clampBox(
+          xIntSvg.x - xIntBadgeW / 2,
+          rect.left + 6,
+          rect.right - xIntBadgeW - 6
+        ),
+        y: clampBox(xIntSvg.y - 28, rect.top + 6, rect.bottom - 26),
+      }
+    : null;
 
   const slopeTriSvg =
     tier === 'innovator' && showSlopeTriangle && snapshot.slopeTriangle
@@ -792,21 +868,39 @@ export function FunctionPatternStage({
       ? worldToSvgPoint(revealedPredictionPoint, bounds, rect)
       : null;
 
+  const refDisplayLabel =
+    referenceRule
+      ? (referenceLabel ?? formatLinearEquation(referenceRule))
+      : '';
+  const refLegendW = Math.min(
+    rect.right - rect.left - 24,
+    Math.max(185, Math.ceil(refDisplayLabel.length * 7.2 + 44))
+  );
+
   const xAxisTitle = axisLabels?.x ?? 'x (Input)';
   const yAxisTitle = axisLabels?.y ?? 'y (Output)';
   const stageAriaLabel =
     tier === 'innovator'
-      ? `Coordinate plane showing linear function ${snapshot.equationText} with active point (${formatSignedDisplay(snapshot.activeInputX)}, ${formatSignedDisplay(snapshot.activeOutputY)})`
-      : `Coordinate grid showing rule ${snapshot.discovererRuleText} with active ordered pair (${formatSignedDisplay(snapshot.activeInputX)}, ${formatSignedDisplay(snapshot.activeOutputY)})`;
+      ? `Interactive coordinate plane showing linear function ${snapshot.equationText} with active point ${activePointLabel}`
+      : `Interactive coordinate grid showing rule ${snapshot.discovererRuleText} with active ordered pair ${activePointLabel}`;
 
   return (
     <div className="rounded-xl border border-[#E6EBF2] bg-[#F6F9FF] overflow-hidden">
       <svg
         viewBox={`0 0 ${GRAPH_STAGE_W} ${GRAPH_STAGE_H}`}
         className="w-full h-auto block select-none"
-        role="img"
+        role="group"
         aria-label={stageAriaLabel}
       >
+        <title>
+          {tier === 'innovator'
+            ? `Coordinate Plane: ${snapshot.equationText}`
+            : `Coordinate Grid: ${snapshot.discovererRuleText}`}
+        </title>
+        <desc>
+          {stageAriaLabel}. Window x from −8 to 8 and y from −10 to 10. Use Tab to
+          move across plotted points and press Enter or Space to inspect a coordinate pair.
+        </desc>
         {/* Outer frame */}
         <rect
           x={0}
@@ -904,10 +998,10 @@ export function FunctionPatternStage({
               />
               <text
                 x={pt.x}
-                y={originSvg.y + 16}
+                y={originSvg.y + 17}
                 textAnchor="middle"
                 fill="#475569"
-                fontSize={10.5}
+                fontSize={12}
                 fontWeight={600}
                 fontFamily="monospace"
               >
@@ -932,10 +1026,10 @@ export function FunctionPatternStage({
               />
               <text
                 x={originSvg.x - 8}
-                y={pt.y + 3.5}
+                y={pt.y + 4}
                 textAnchor="end"
                 fill="#475569"
-                fontSize={10.5}
+                fontSize={12}
                 fontWeight={600}
                 fontFamily="monospace"
               >
@@ -948,10 +1042,10 @@ export function FunctionPatternStage({
         {/* Origin (0, 0) label */}
         <text
           x={originSvg.x - 7}
-          y={originSvg.y + 14}
+          y={originSvg.y + 15}
           textAnchor="end"
           fill="#64748B"
-          fontSize={10}
+          fontSize={11.5}
           fontWeight={700}
           fontFamily="monospace"
         >
@@ -964,17 +1058,17 @@ export function FunctionPatternStage({
           y={rect.bottom + 28}
           textAnchor="end"
           fill="#17243B"
-          fontSize={12}
+          fontSize={13}
           fontWeight={700}
         >
           {xAxisTitle} →
         </text>
         <text
           x={rect.left}
-          y={rect.top - 12}
+          y={rect.top - 11}
           textAnchor="start"
           fill="#17243B"
-          fontSize={12}
+          fontSize={13}
           fontWeight={700}
         >
           ↑ {yAxisTitle}
@@ -996,32 +1090,32 @@ export function FunctionPatternStage({
             <rect
               x={rect.left + 10}
               y={rect.top + 10}
-              width={210}
-              height={24}
+              width={refLegendW}
+              height={26}
               rx={6}
               fill="#FFFFFF"
-              fillOpacity={0.92}
+              fillOpacity={0.94}
               stroke="#CBD5E1"
               strokeWidth={1}
             />
             <line
               x1={rect.left + 18}
-              y1={rect.top + 22}
+              y1={rect.top + 23}
               x2={rect.left + 38}
-              y2={rect.top + 22}
+              y2={rect.top + 23}
               stroke="#64748B"
               strokeWidth={2}
               strokeDasharray="5 3"
             />
             <text
               x={rect.left + 44}
-              y={rect.top + 26}
+              y={rect.top + 27}
               fill="#475569"
-              fontSize={11}
+              fontSize={11.5}
               fontWeight={700}
               fontFamily="monospace"
             >
-              {referenceLabel ?? formatLinearEquation(referenceRule)}
+              {refDisplayLabel}
             </text>
           </g>
         )}
@@ -1040,83 +1134,112 @@ export function FunctionPatternStage({
         )}
 
         {/* Innovator Rise / Run Slope Triangle */}
-        {slopeTriSvg && (
-          <g>
-            {/* Shaded right triangle body */}
-            <polygon
-              points={`${slopeTriSvg.p1.x},${slopeTriSvg.p1.y} ${slopeTriSvg.pCorner.x},${slopeTriSvg.pCorner.y} ${slopeTriSvg.p2.x},${slopeTriSvg.p2.y}`}
-              fill="#16A6A0"
-              fillOpacity={0.12}
-            />
-            {/* Horizontal run leg */}
-            <line
-              x1={slopeTriSvg.p1.x}
-              y1={slopeTriSvg.p1.y}
-              x2={slopeTriSvg.pCorner.x}
-              y2={slopeTriSvg.pCorner.y}
-              stroke="#0F766E"
-              strokeWidth={2.2}
-              strokeDasharray="4 3"
-            />
-            {/* Vertical rise leg */}
-            <line
-              x1={slopeTriSvg.pCorner.x}
-              y1={slopeTriSvg.pCorner.y}
-              x2={slopeTriSvg.p2.x}
-              y2={slopeTriSvg.p2.y}
-              stroke="#D97706"
-              strokeWidth={2.2}
-              strokeDasharray="4 3"
-            />
-            {/* Run label */}
-            <rect
-              x={(slopeTriSvg.p1.x + slopeTriSvg.pCorner.x) / 2 - 28}
-              y={slopeTriSvg.p1.y + (slopeTriSvg.rise >= 0 ? 5 : -21)}
-              width={56}
-              height={16}
-              rx={4}
-              fill="#FFFFFF"
-              fillOpacity={0.94}
-              stroke="#16A6A0"
-              strokeWidth={0.8}
-            />
-            <text
-              x={(slopeTriSvg.p1.x + slopeTriSvg.pCorner.x) / 2}
-              y={slopeTriSvg.p1.y + (slopeTriSvg.rise >= 0 ? 16 : -10)}
-              textAnchor="middle"
-              fill="#0F766E"
-              fontSize={10}
-              fontWeight={800}
-              fontFamily="monospace"
-            >
-              run +{formatMathNumber(slopeTriSvg.run)}
-            </text>
-            {/* Rise label */}
-            <rect
-              x={slopeTriSvg.pCorner.x + 6}
-              y={(slopeTriSvg.pCorner.y + slopeTriSvg.p2.y) / 2 - 8}
-              width={66}
-              height={16}
-              rx={4}
-              fill="#FFFFFF"
-              fillOpacity={0.94}
-              stroke="#F3A644"
-              strokeWidth={0.8}
-            />
-            <text
-              x={slopeTriSvg.pCorner.x + 39}
-              y={(slopeTriSvg.pCorner.y + slopeTriSvg.p2.y) / 2 + 3}
-              textAnchor="middle"
-              fill="#B45309"
-              fontSize={10}
-              fontWeight={800}
-              fontFamily="monospace"
-            >
-              rise {slopeTriSvg.rise > 0 ? '+' : ''}
-              {formatSignedDisplay(slopeTriSvg.rise)}
-            </text>
-          </g>
-        )}
+        {slopeTriSvg && (() => {
+          const runText = `run +${formatMathNumber(slopeTriSvg.run)}`;
+          const riseText = `rise ${slopeTriSvg.rise > 0 ? '+' : ''}${formatSignedDisplay(slopeTriSvg.rise)}`;
+          const runBoxW = Math.max(62, Math.ceil(runText.length * 7 + 12));
+          const riseBoxW = Math.max(74, Math.ceil(riseText.length * 7 + 12));
+          const boxH = 19;
+          const runBoxX = clampBox(
+            (slopeTriSvg.p1.x + slopeTriSvg.pCorner.x) / 2 - runBoxW / 2,
+            rect.left + 4,
+            rect.right - runBoxW - 4
+          );
+          const runBoxY = clampBox(
+            slopeTriSvg.p1.y + (slopeTriSvg.rise >= 0 ? 6 : -boxH - 6),
+            rect.top + 4,
+            rect.bottom - boxH - 4
+          );
+          const riseBoxX = clampBox(
+            slopeTriSvg.pCorner.x > rect.right - riseBoxW - 14
+              ? slopeTriSvg.pCorner.x - riseBoxW - 6
+              : slopeTriSvg.pCorner.x + 6,
+            rect.left + 4,
+            rect.right - riseBoxW - 4
+          );
+          const riseBoxY = clampBox(
+            (slopeTriSvg.pCorner.y + slopeTriSvg.p2.y) / 2 - boxH / 2,
+            rect.top + 4,
+            rect.bottom - boxH - 4
+          );
+
+          return (
+            <g>
+              {/* Shaded right triangle body */}
+              <polygon
+                points={`${slopeTriSvg.p1.x},${slopeTriSvg.p1.y} ${slopeTriSvg.pCorner.x},${slopeTriSvg.pCorner.y} ${slopeTriSvg.p2.x},${slopeTriSvg.p2.y}`}
+                fill="#16A6A0"
+                fillOpacity={0.12}
+              />
+              {/* Horizontal run leg */}
+              <line
+                x1={slopeTriSvg.p1.x}
+                y1={slopeTriSvg.p1.y}
+                x2={slopeTriSvg.pCorner.x}
+                y2={slopeTriSvg.pCorner.y}
+                stroke="#0F766E"
+                strokeWidth={2.2}
+                strokeDasharray="4 3"
+              />
+              {/* Vertical rise leg */}
+              <line
+                x1={slopeTriSvg.pCorner.x}
+                y1={slopeTriSvg.pCorner.y}
+                x2={slopeTriSvg.p2.x}
+                y2={slopeTriSvg.p2.y}
+                stroke="#D97706"
+                strokeWidth={2.2}
+                strokeDasharray="4 3"
+              />
+              {/* Run label (clamped inside plot viewport) */}
+              <rect
+                x={runBoxX}
+                y={runBoxY}
+                width={runBoxW}
+                height={boxH}
+                rx={4}
+                fill="#FFFFFF"
+                fillOpacity={0.95}
+                stroke="#16A6A0"
+                strokeWidth={0.9}
+              />
+              <text
+                x={runBoxX + runBoxW / 2}
+                y={runBoxY + 13}
+                textAnchor="middle"
+                fill="#0F766E"
+                fontSize={11}
+                fontWeight={800}
+                fontFamily="monospace"
+              >
+                {runText}
+              </text>
+              {/* Rise label (clamped inside plot viewport) */}
+              <rect
+                x={riseBoxX}
+                y={riseBoxY}
+                width={riseBoxW}
+                height={boxH}
+                rx={4}
+                fill="#FFFFFF"
+                fillOpacity={0.95}
+                stroke="#F3A644"
+                strokeWidth={0.9}
+              />
+              <text
+                x={riseBoxX + riseBoxW / 2}
+                y={riseBoxY + 13}
+                textAnchor="middle"
+                fill="#B45309"
+                fontSize={11}
+                fontWeight={800}
+                fontFamily="monospace"
+              >
+                {riseText}
+              </text>
+            </g>
+          );
+        })()}
 
         {/* Discoverer Origin Proportionality Visual Cue */}
         {tier === 'discoverer' && (
@@ -1135,7 +1258,7 @@ export function FunctionPatternStage({
         )}
 
         {/* Intercept Markers (Innovator toggle OR Discoverer y-intercept visual cue) */}
-        {(showIntercepts || tier === 'discoverer') && yIntSvg && (
+        {(showIntercepts || tier === 'discoverer') && yIntSvg && yIntBadgePos && (
           <g>
             <circle
               cx={yIntSvg.x}
@@ -1146,10 +1269,10 @@ export function FunctionPatternStage({
               strokeWidth={2.2}
             />
             <rect
-              x={yIntSvg.x + 10}
-              y={yIntSvg.y - 11}
-              width={92}
-              height={18}
+              x={yIntBadgePos.x}
+              y={yIntBadgePos.y}
+              width={yIntBadgeW}
+              height={20}
               rx={5}
               fill="#FFFFFF"
               fillOpacity={0.95}
@@ -1157,15 +1280,15 @@ export function FunctionPatternStage({
               strokeWidth={1}
             />
             <text
-              x={yIntSvg.x + 56}
-              y={yIntSvg.y + 1.5}
+              x={yIntBadgePos.x + yIntBadgeW / 2}
+              y={yIntBadgePos.y + 13.5}
               textAnchor="middle"
               fill="#0F766E"
-              fontSize={10}
+              fontSize={11}
               fontWeight={800}
               fontFamily="monospace"
             >
-              b: (0, {formatSignedDisplay(snapshot.yIntercept.y)})
+              {yIntLabel}
             </text>
           </g>
         )}
@@ -1173,6 +1296,7 @@ export function FunctionPatternStage({
         {tier === 'innovator' &&
           showIntercepts &&
           xIntSvg &&
+          xIntBadgePos &&
           snapshot.xInterceptX !== null &&
           Math.abs(snapshot.xInterceptX) > 1e-4 && (
             <g>
@@ -1183,10 +1307,10 @@ export function FunctionPatternStage({
                 strokeWidth={2}
               />
               <rect
-                x={Math.min(Math.max(xIntSvg.x - 46, rect.left + 4), rect.right - 96)}
-                y={xIntSvg.y - 26}
-                width={92}
-                height={18}
+                x={xIntBadgePos.x}
+                y={xIntBadgePos.y}
+                width={xIntBadgeW}
+                height={20}
                 rx={5}
                 fill="#FFFFFF"
                 fillOpacity={0.95}
@@ -1194,15 +1318,15 @@ export function FunctionPatternStage({
                 strokeWidth={1}
               />
               <text
-                x={Math.min(Math.max(xIntSvg.x, rect.left + 50), rect.right - 50)}
-                y={xIntSvg.y - 13.5}
+                x={xIntBadgePos.x + xIntBadgeW / 2}
+                y={xIntBadgePos.y + 13.5}
                 textAnchor="middle"
                 fill="#B45309"
-                fontSize={10}
+                fontSize={11}
                 fontWeight={800}
                 fontFamily="monospace"
               >
-                x-int ({formatSignedDisplay(snapshot.xInterceptX)}, 0)
+                {xIntLabel}
               </text>
             </g>
           )}
@@ -1238,27 +1362,45 @@ export function FunctionPatternStage({
           if (!row.isWithinGraphBounds) return null;
           const ptSvg = worldToSvgPoint({x: row.x, y: row.y}, bounds, rect);
           const isCurrent = Math.abs(row.x - snapshot.activeInputX) < 1e-4;
+          const ptKey = `pt-${row.index}-${row.x}`;
+          const isFocused = focusedPointKey === ptKey;
           return (
             <g
-              key={`pt-${row.index}-${row.x}`}
+              key={ptKey}
               role="button"
               tabIndex={0}
-              aria-label={`Ordered pair (${formatSignedDisplay(row.x)}, ${formatSignedDisplay(row.y)}) — click to inspect`}
+              aria-pressed={isCurrent}
+              aria-label={`Ordered pair (${formatSignedDisplay(row.x)}, ${formatSignedDisplay(row.y)}) — press Enter or click to inspect`}
               onClick={() => onSelectPoint(row.x)}
+              onFocus={() => setFocusedPointKey(ptKey)}
+              onBlur={() =>
+                setFocusedPointKey((prev) => (prev === ptKey ? null : prev))
+              }
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   onSelectPoint(row.x);
                 }
               }}
-              className="cursor-pointer focus:outline-none"
+              className="cursor-pointer outline-none"
             >
               {/* Generous invisible hit area for touch/click accessibility */}
-              <circle cx={ptSvg.x} cy={ptSvg.y} r={14} fill="transparent" />
+              <circle cx={ptSvg.x} cy={ptSvg.y} r={16} fill="transparent" />
+              {isFocused && (
+                <circle
+                  cx={ptSvg.x}
+                  cy={ptSvg.y}
+                  r={12}
+                  fill="none"
+                  stroke="#315BE8"
+                  strokeWidth={2.4}
+                  strokeDasharray="3 2"
+                />
+              )}
               <circle
                 cx={ptSvg.x}
                 cy={ptSvg.y}
-                r={isCurrent ? 6.5 : 5}
+                r={isCurrent ? 6.5 : 5.2}
                 fill={isCurrent ? '#315BE8' : '#FFFFFF'}
                 stroke="#315BE8"
                 strokeWidth={2.4}
@@ -1273,7 +1415,7 @@ export function FunctionPatternStage({
             <circle
               cx={predPointSvg.x}
               cy={predPointSvg.y}
-              r={9}
+              r={9.5}
               fill="#F3A644"
               fillOpacity={0.25}
               stroke="#D97706"
@@ -1284,7 +1426,7 @@ export function FunctionPatternStage({
         )}
 
         {/* Prominent Active Test Point & Coordinate Callout */}
-        {activePointSvg ? (
+        {activePointSvg && activeBadgePos ? (
           <g>
             <circle
               cx={activePointSvg.x}
@@ -1302,48 +1444,46 @@ export function FunctionPatternStage({
               strokeWidth={2}
             />
             <rect
-              x={activePointSvg.x + activeBadgeOffset.dx}
-              y={activePointSvg.y + activeBadgeOffset.dy}
-              width={90}
-              height={22}
+              x={activeBadgePos.x}
+              y={activeBadgePos.y}
+              width={activeBadgeW}
+              height={activeBadgeH}
               rx={6}
               fill="#17243B"
             />
             <text
-              x={activePointSvg.x + activeBadgeOffset.dx + 45}
-              y={activePointSvg.y + activeBadgeOffset.dy + 14.5}
+              x={activeBadgePos.x + activeBadgeW / 2}
+              y={activeBadgePos.y + 16}
               textAnchor="middle"
               fill="#FFFFFF"
-              fontSize={11}
+              fontSize={12}
               fontWeight={800}
               fontFamily="monospace"
             >
-              ({formatSignedDisplay(snapshot.activeInputX)},{' '}
-              {formatSignedDisplay(snapshot.activeOutputY)})
+              {activePointLabel}
             </text>
           </g>
         ) : (
           <g>
             <rect
-              x={rect.right - 252}
+              x={rect.right - 270}
               y={rect.top + 10}
-              width={242}
-              height={26}
+              width={260}
+              height={28}
               rx={6}
               fill="#FEF6EB"
               stroke="#F3A644"
               strokeWidth={1.2}
             />
             <text
-              x={rect.right - 131}
-              y={rect.top + 27}
+              x={rect.right - 140}
+              y={rect.top + 28}
               textAnchor="middle"
               fill="#92400E"
-              fontSize={10.5}
+              fontSize={11.5}
               fontWeight={700}
             >
-              Point ({formatSignedDisplay(snapshot.activeInputX)},{' '}
-              {formatSignedDisplay(snapshot.activeOutputY)}) outside window
+              Point {activePointLabel} outside window
             </text>
           </g>
         )}
@@ -1353,10 +1493,10 @@ export function FunctionPatternStage({
           x={rect.left}
           y={GRAPH_STAGE_H - 12}
           fill="#64748B"
-          fontSize={11}
+          fontSize={11.5}
           fontWeight={600}
         >
-          Click any plotted point to highlight its (x, y) coordinates · Window x ∈ [−8, 8], y ∈ [−10, 10]
+          Click or Tab to any plotted point · Window x ∈ [−8, 8], y ∈ [−10, 10]
         </text>
       </svg>
     </div>

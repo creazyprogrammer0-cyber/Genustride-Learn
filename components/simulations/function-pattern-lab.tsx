@@ -112,7 +112,7 @@ export function FunctionPatternLab({
   );
   const [tableErrorIndex, setTableErrorIndex] = useState<number | null>(null);
 
-  // Innovator fine-input text drafts (for decimal / negative typing)
+  // Innovator fine-input text drafts & validation flags (for decimal / negative typing)
   const [slopeDraft, setSlopeDraft] = useState<string>(
     formatMathNumber(initialGuide.defaultRule.slope)
   );
@@ -122,6 +122,9 @@ export function FunctionPatternLab({
   const [inputXDraft, setInputXDraft] = useState<string>(
     formatMathNumber(initialGuide.defaultActiveInputX)
   );
+  const [slopeError, setSlopeError] = useState<boolean>(false);
+  const [interceptError, setInterceptError] = useState<boolean>(false);
+  const [inputXError, setInputXError] = useState<boolean>(false);
 
   // Graph & scenario toggles
   const [showSlopeTriangle, setShowSlopeTriangle] = useState<boolean>(true);
@@ -169,6 +172,9 @@ export function FunctionPatternLab({
     setSlopeDraft(formatMathNumber(nextGuide.defaultRule.slope));
     setInterceptDraft(formatMathNumber(nextGuide.defaultRule.intercept));
     setInputXDraft(formatMathNumber(nextGuide.defaultActiveInputX));
+    setSlopeError(false);
+    setInterceptError(false);
+    setInputXError(false);
     setActiveScenarioId(null);
     setShowReferenceLine(false);
     setShowChallengeHint(false);
@@ -210,17 +216,28 @@ export function FunctionPatternLab({
 
   const updateRule = (nextRule: MathematicalRule, source: ChangedField) => {
     const clean = sanitizeRule(nextRule);
-    setPreviousRule((prev) => {
-      if (prev.slope === rule.slope && prev.intercept === rule.intercept) {
-        return prev;
-      }
-      return rule;
-    });
+    const ruleUnchanged =
+      clean.slope === rule.slope && clean.intercept === rule.intercept;
+    if (ruleUnchanged) {
+      setSlopeDraft(formatMathNumber(clean.slope));
+      setInterceptDraft(formatMathNumber(clean.intercept));
+      setSlopeError(false);
+      setInterceptError(false);
+      return;
+    }
+    // Keep reference line anchored while comparison mode is active so students
+    // can watch the live line pivot/shift cleanly against a fixed baseline.
+    if (!showReferenceLine) {
+      setPreviousRule(rule);
+    }
     setRule(clean);
     setSlopeDraft(formatMathNumber(clean.slope));
     setInterceptDraft(formatMathNumber(clean.intercept));
+    setSlopeError(false);
+    setInterceptError(false);
     setLastChangedField(source);
     setHasTestedChange(true);
+    setNumericGuess('');
     setNumericResult(null);
     setRevealedPredictionPoint(null);
     if (source !== 'preset') {
@@ -228,10 +245,30 @@ export function FunctionPatternLab({
     }
   };
 
+  const handleToggleReferenceLine = () => {
+    setShowReferenceLine((currentlyShowing) => {
+      if (!currentlyShowing) {
+        const sameAsCurrent =
+          previousRule.slope === rule.slope &&
+          previousRule.intercept === rule.intercept;
+        if (sameAsCurrent) {
+          // Compare against canonical identity line y = x unless already y = x
+          setPreviousRule(
+            rule.slope === 1 && rule.intercept === 0
+              ? {slope: 2, intercept: 0}
+              : {slope: 1, intercept: 0}
+          );
+        }
+      }
+      return !currentlyShowing;
+    });
+  };
+
   const updateActiveInput = (nextX: number) => {
     const cleanX = sanitizeInputX(nextX);
     setActiveInputX(cleanX);
     setInputXDraft(formatMathNumber(cleanX));
+    setInputXError(false);
     setLastChangedField('input');
     setHasTestedChange(true);
   };
@@ -244,8 +281,8 @@ export function FunctionPatternLab({
     const found = REAL_WORLD_LINEAR_PRESETS.find((p) => p.id === presetId);
     if (!found) return;
     setActiveScenarioId(found.id);
-    updateRule(found.rule, 'preset');
     setShowReferenceLine(false);
+    updateRule(found.rule, 'preset');
     // Keep x in a natural non-negative domain for real-world modeling
     const nextTable = [0, 1, 2, 3, 4];
     setTableInputs(nextTable);
@@ -275,28 +312,72 @@ export function FunctionPatternLab({
     setHasTestedChange(true);
   };
 
+  const handleTableDraftBlur = (rowIdx: number) => {
+    const raw = tableInputDrafts[rowIdx] ?? '';
+    const parsed = parseSafeNumericInput(raw);
+    if (parsed === null || parsed < MIN_INPUT_X || parsed > MAX_INPUT_X) {
+      // Recover cleanly to synchronized table value so table & graph never desync
+      setTableInputDrafts((prev) => {
+        const next = [...prev];
+        next[rowIdx] = formatMathNumber(tableInputs[rowIdx] ?? 0);
+        return next;
+      });
+      setTableErrorIndex((prev) => (prev === rowIdx ? null : prev));
+    } else {
+      setTableInputDrafts((prev) => {
+        const next = [...prev];
+        next[rowIdx] = formatMathNumber(parsed);
+        return next;
+      });
+    }
+  };
+
   const handleSlopeDraftChange = (raw: string) => {
     setSlopeDraft(raw);
     const parsed = parseSafeNumericInput(raw);
     if (parsed !== null && parsed >= MIN_SLOPE && parsed <= MAX_SLOPE) {
+      setSlopeError(false);
       updateRule({slope: parsed, intercept: rule.intercept}, 'slope');
+    } else {
+      setSlopeError(true);
     }
+  };
+
+  const handleSlopeDraftBlur = () => {
+    setSlopeDraft(formatMathNumber(rule.slope));
+    setSlopeError(false);
   };
 
   const handleInterceptDraftChange = (raw: string) => {
     setInterceptDraft(raw);
     const parsed = parseSafeNumericInput(raw);
     if (parsed !== null && parsed >= MIN_INTERCEPT && parsed <= MAX_INTERCEPT) {
+      setInterceptError(false);
       updateRule({slope: rule.slope, intercept: parsed}, 'intercept');
+    } else {
+      setInterceptError(true);
     }
+  };
+
+  const handleInterceptDraftBlur = () => {
+    setInterceptDraft(formatMathNumber(rule.intercept));
+    setInterceptError(false);
   };
 
   const handleInputXDraftChange = (raw: string) => {
     setInputXDraft(raw);
     const parsed = parseSafeNumericInput(raw);
     if (parsed !== null && parsed >= MIN_INPUT_X && parsed <= MAX_INPUT_X) {
+      setInputXError(false);
       updateActiveInput(parsed);
+    } else {
+      setInputXError(true);
     }
+  };
+
+  const handleInputXDraftBlur = () => {
+    setInputXDraft(formatMathNumber(activeInputX));
+    setInputXError(false);
   };
 
   const handleCheckNumericPrediction = (e: React.FormEvent) => {
@@ -458,12 +539,16 @@ export function FunctionPatternLab({
                     className={`text-sm font-bold ${
                       snapshot.isProportional
                         ? 'text-[#0F766E]'
-                        : 'text-[#B45309]'
+                        : snapshot.rule.slope === 0 && snapshot.rule.intercept === 0
+                          ? 'text-[#475569]'
+                          : 'text-[#B45309]'
                     }`}
                   >
                     {snapshot.isProportional
                       ? 'Proportional · Passes through (0, 0)'
-                      : `Non-Proportional · Crosses (0, ${formatSignedDisplay(snapshot.rule.intercept)})`}
+                      : snapshot.rule.slope === 0 && snapshot.rule.intercept === 0
+                        ? 'Constant Zero · Lies along x-axis (y = 0)'
+                        : `Non-Proportional · Crosses (0, ${formatSignedDisplay(snapshot.rule.intercept)})`}
                   </div>
                 </div>
               </div>
@@ -507,7 +592,7 @@ export function FunctionPatternLab({
                 <button
                   type="button"
                   aria-pressed={showReferenceLine}
-                  onClick={() => setShowReferenceLine((v) => !v)}
+                  onClick={handleToggleReferenceLine}
                   className={`min-h-[40px] px-3.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
                     showReferenceLine
                       ? 'bg-[#EEF3FF] text-[#315BE8] border-[#315BE8]'
@@ -596,10 +681,16 @@ export function FunctionPatternLab({
                   <div className="text-sm font-bold text-[#17243B] mt-1">
                     {snapshot.isProportional
                       ? 'Proportional'
-                      : 'Non-Proportional'}
+                      : snapshot.rule.slope === 0 && snapshot.rule.intercept === 0
+                        ? 'Constant Zero'
+                        : 'Non-Proportional'}
                   </div>
                   <div className="text-[11px] text-[#475569] mt-0.5">
-                    {snapshot.isProportional ? 'Passes (0, 0)' : 'Vertical shift b'}
+                    {snapshot.isProportional
+                      ? 'Passes (0, 0), m ≠ 0'
+                      : snapshot.rule.slope === 0 && snapshot.rule.intercept === 0
+                        ? 'y = 0 (zero slope)'
+                        : 'Vertical shift b'}
                   </div>
                 </div>
               </div>
@@ -794,14 +885,14 @@ export function FunctionPatternLab({
                   <SimulationSliderControl
                     id="math-disc-input-x"
                     label="Active Test Input (x)"
-                    value={Math.max(-6, Math.min(6, snapshot.activeInputX))}
-                    min={-6}
-                    max={6}
+                    value={Math.max(-8, Math.min(8, snapshot.activeInputX))}
+                    min={-8}
+                    max={8}
                     step={0.5}
                     unit=""
                     displayValue={formatSignedDisplay(snapshot.activeInputX)}
-                    minLabel="−6"
-                    maxLabel="+6"
+                    minLabel="−8"
+                    maxLabel="+8"
                     onChange={updateActiveInput}
                   />
                 </div>
@@ -887,11 +978,20 @@ export function FunctionPatternLab({
                         id="math-inn-slope-exact"
                         type="text"
                         inputMode="decimal"
+                        aria-invalid={slopeError}
                         value={slopeDraft}
                         onChange={(e) => handleSlopeDraftChange(e.target.value)}
-                        className="w-24 min-h-[36px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] bg-white font-mono text-xs text-[#17243B] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
+                        onBlur={handleSlopeDraftBlur}
+                        className={`w-24 min-h-[40px] px-2.5 py-1 rounded-lg border bg-white font-mono text-xs text-[#17243B] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
+                          slopeError ? 'border-[#DC2626]' : 'border-[#CBD5E1]'
+                        }`}
                       />
                     </div>
+                    {slopeError && (
+                      <p className="text-[11px] text-[#B91C1C]">
+                        Enter a number from {MIN_SLOPE} to {MAX_SLOPE}.
+                      </p>
+                    )}
                   </div>
 
                   {/* y-Intercept b slider + fine numeric box */}
@@ -922,13 +1022,22 @@ export function FunctionPatternLab({
                         id="math-inn-b-exact"
                         type="text"
                         inputMode="decimal"
+                        aria-invalid={interceptError}
                         value={interceptDraft}
                         onChange={(e) =>
                           handleInterceptDraftChange(e.target.value)
                         }
-                        className="w-24 min-h-[36px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] bg-white font-mono text-xs text-[#17243B] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
+                        onBlur={handleInterceptDraftBlur}
+                        className={`w-24 min-h-[40px] px-2.5 py-1 rounded-lg border bg-white font-mono text-xs text-[#17243B] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
+                          interceptError ? 'border-[#DC2626]' : 'border-[#CBD5E1]'
+                        }`}
                       />
                     </div>
+                    {interceptError && (
+                      <p className="text-[11px] text-[#B91C1C]">
+                        Enter a number from {MIN_INTERCEPT} to {MAX_INTERCEPT}.
+                      </p>
+                    )}
                   </div>
 
                   {/* Active test x slider + fine numeric box */}
@@ -954,11 +1063,20 @@ export function FunctionPatternLab({
                         id="math-inn-x-exact"
                         type="text"
                         inputMode="decimal"
+                        aria-invalid={inputXError}
                         value={inputXDraft}
                         onChange={(e) => handleInputXDraftChange(e.target.value)}
-                        className="w-24 min-h-[36px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] bg-white font-mono text-xs text-[#17243B] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
+                        onBlur={handleInputXDraftBlur}
+                        className={`w-24 min-h-[40px] px-2.5 py-1 rounded-lg border bg-white font-mono text-xs text-[#17243B] text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
+                          inputXError ? 'border-[#DC2626]' : 'border-[#CBD5E1]'
+                        }`}
                       />
                     </div>
+                    {inputXError && (
+                      <p className="text-[11px] text-[#B91C1C]">
+                        Enter a number from {MIN_INPUT_X} to {MAX_INPUT_X}.
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
@@ -982,25 +1100,25 @@ export function FunctionPatternLab({
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <table className="w-full min-w-[290px] text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-[#E6EBF2] text-[11px] font-mono text-[#64748B] uppercase">
-                      <th className="py-2 pr-2">
+                      <th className="py-2 pr-2 whitespace-nowrap">
                         {activeTier === 'explorer' ? 'Input' : 'x (Input)'}
                       </th>
-                      <th className="py-2 px-2">
+                      <th className="py-2 px-2 whitespace-nowrap">
                         {activeTier === 'explorer' ? 'Output' : 'y (Output)'}
                       </th>
                       {activeTier === 'discoverer' && (
                         <>
-                          <th className="py-2 px-2">Ordered Pair</th>
-                          <th className="py-2 pl-2 text-right">y ÷ x</th>
+                          <th className="py-2 px-2 whitespace-nowrap">Ordered Pair</th>
+                          <th className="py-2 pl-2 text-right whitespace-nowrap">y ÷ x</th>
                         </>
                       )}
                       {activeTier === 'innovator' && (
                         <>
-                          <th className="py-2 px-2">(x, y)</th>
-                          <th className="py-2 pl-2 text-right">Δy / Δx</th>
+                          <th className="py-2 px-2 whitespace-nowrap">(x, y)</th>
+                          <th className="py-2 pl-2 text-right whitespace-nowrap">Δy / Δx</th>
                         </>
                       )}
                     </tr>
@@ -1029,16 +1147,25 @@ export function FunctionPatternLab({
                               : 'hover:bg-[#FAFBFD] text-[#17243B]'
                           }`}
                         >
-                          <td className="py-2 pr-2">
+                          <td className="py-1.5 pr-2 whitespace-nowrap">
                             {activeTier === 'explorer' ? (
-                              <span className="inline-block px-2 py-0.5 font-bold text-[#315BE8]">
+                              <button
+                                type="button"
+                                aria-pressed={isSelected}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  updateActiveInput(row.x);
+                                }}
+                                className="min-w-[40px] min-h-[40px] px-2.5 py-1 rounded-md font-bold text-[#315BE8] hover:bg-white/80 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
+                              >
                                 {formatMathNumber(row.x)}
-                              </span>
+                              </button>
                             ) : (
                               <input
                                 type="text"
                                 inputMode="decimal"
                                 aria-label={`Edit input x for row ${row.index + 1}`}
+                                aria-invalid={tableErrorIndex === row.index}
                                 value={tableInputDrafts[row.index] ?? ''}
                                 onClick={(e) => e.stopPropagation()}
                                 onChange={(e) =>
@@ -1047,7 +1174,8 @@ export function FunctionPatternLab({
                                     e.target.value
                                   )
                                 }
-                                className={`w-16 min-h-[34px] px-2 py-1 rounded-md border text-xs font-mono text-[#17243B] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
+                                onBlur={() => handleTableDraftBlur(row.index)}
+                                className={`w-16 min-h-[40px] px-2 py-1 rounded-md border text-xs font-mono text-[#17243B] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
                                   tableErrorIndex === row.index
                                     ? 'border-[#DC2626]'
                                     : 'border-[#CBD5E1]'
@@ -1055,29 +1183,62 @@ export function FunctionPatternLab({
                               />
                             )}
                           </td>
-                          <td className="py-2 px-2 font-bold text-[#0F766E]">
+                          <td className="py-1.5 px-2 font-bold text-[#0F766E] whitespace-nowrap">
                             {formatSignedDisplay(row.y)}
                           </td>
                           {activeTier === 'discoverer' && (
                             <>
-                              <td className="py-2 px-2 text-[#475569]">
-                                ({formatSignedDisplay(row.x)},{' '}
-                                {formatSignedDisplay(row.y)})
+                              <td className="py-1.5 px-2 text-[#475569] whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  aria-label={`Inspect ordered pair (${formatSignedDisplay(row.x)}, ${formatSignedDisplay(row.y)}) on graph`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    updateActiveInput(row.x);
+                                  }}
+                                  className="min-h-[40px] px-1.5 rounded-md hover:text-[#315BE8] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
+                                >
+                                  ({formatSignedDisplay(row.x)},{' '}
+                                  {formatSignedDisplay(row.y)})
+                                </button>
                               </td>
-                              <td className="py-2 pl-2 text-right text-[#475569]">
-                                {row.ratioYOverX !== null
-                                  ? formatSignedDisplay(row.ratioYOverX, 2)
-                                  : '—'}
+                              <td
+                                className="py-1.5 pl-2 text-right text-[#475569] whitespace-nowrap"
+                                title={
+                                  row.ratioYOverX === null
+                                    ? 'Undefined when x = 0 (cannot divide by zero)'
+                                    : undefined
+                                }
+                              >
+                                {row.ratioYOverX !== null ? (
+                                  formatSignedDisplay(row.ratioYOverX, 2)
+                                ) : (
+                                  <span aria-label="Undefined when x equals 0">
+                                    — <span className="font-sans text-[10px] text-[#64748B]">(x=0)</span>
+                                  </span>
+                                )}
                               </td>
                             </>
                           )}
                           {activeTier === 'innovator' && (
                             <>
-                              <td className="py-2 px-2 text-[#475569]">
-                                ({formatSignedDisplay(row.x)},{' '}
-                                {formatSignedDisplay(row.y)})
+                              <td className="py-1.5 px-2 text-[#475569] whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  aria-label={`Inspect coordinate (${formatSignedDisplay(row.x)}, ${formatSignedDisplay(row.y)}) on graph`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    updateActiveInput(row.x);
+                                  }}
+                                  className="min-h-[40px] px-1.5 rounded-md hover:text-[#315BE8] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
+                                >
+                                  ({formatSignedDisplay(row.x)},{' '}
+                                  {formatSignedDisplay(row.y)})
+                                </button>
                               </td>
-                              <td className="py-2 pl-2 text-right text-[#315BE8]">
+                              <td className="py-1.5 pl-2 text-right text-[#315BE8] whitespace-nowrap">
                                 {slopeRatio}
                               </td>
                             </>
@@ -1091,7 +1252,7 @@ export function FunctionPatternLab({
 
               {tableErrorIndex !== null && (
                 <p className="text-xs text-[#B91C1C]">
-                  Enter a valid number between {MIN_INPUT_X} and {MAX_INPUT_X}.
+                  Enter a valid number between {MIN_INPUT_X} and {MAX_INPUT_X}. Leaving the field restores the last valid input.
                 </p>
               )}
             </div>
@@ -1190,7 +1351,7 @@ export function FunctionPatternLab({
               type="button"
               aria-expanded={showChallengeHint}
               onClick={() => setShowChallengeHint((v) => !v)}
-              className="min-h-[36px] px-3 py-1 rounded-lg border border-[#E6EBF2] bg-white hover:bg-[#F6F9FF] text-xs font-semibold text-[#475569] inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-[#E6EBF2] bg-white hover:bg-[#F6F9FF] text-xs font-semibold text-[#475569] inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
             >
               <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{showChallengeHint ? 'Hide Hint' : 'Need a Hint?'}</span>
