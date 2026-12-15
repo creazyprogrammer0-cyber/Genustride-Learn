@@ -37,6 +37,7 @@ import {CellMembraneLab} from '@/components/simulations/cell-membrane-lab';
 import {StatesOfMatterLab} from '@/components/simulations/states-of-matter-lab';
 import {FunctionPatternLab} from '@/components/simulations/function-pattern-lab';
 import {DigitalLogicLab} from '@/components/simulations/digital-logic-lab';
+import {BridgeTrussLab} from '@/components/simulations/bridge-truss-lab';
 
 export interface SubjectPageTemplateProps {
   subject: SubjectPageContent;
@@ -569,19 +570,44 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
                           aria-label={`Learning level for ${selectedTopic.name}`}
                           className="grid grid-cols-1 sm:grid-cols-3 gap-2"
                         >
-                          {LAUNCH_AGE_GROUPS.map((group) => {
+                          {LAUNCH_AGE_GROUPS.map((group, tabIndex) => {
                             const isTierActive = activeTier === group.id;
                             return (
                               <button
                                 key={group.id}
+                                id={`subject-tier-tab-${group.id}`}
                                 type="button"
                                 role="tab"
+                                tabIndex={isTierActive ? 0 : -1}
                                 aria-selected={isTierActive}
+                                aria-controls="subject-tier-tabpanel"
                                 onClick={() => {
                                   setActiveTier(group.id);
                                   setRevealedCheckKey(null);
                                 }}
-                                className={`text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer ${
+                                onKeyDown={(e) => {
+                                  const count = LAUNCH_AGE_GROUPS.length;
+                                  let nextIdx: number | null = null;
+                                  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                                    nextIdx = (tabIndex + 1) % count;
+                                  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                                    nextIdx = (tabIndex - 1 + count) % count;
+                                  } else if (e.key === 'Home') {
+                                    nextIdx = 0;
+                                  } else if (e.key === 'End') {
+                                    nextIdx = count - 1;
+                                  }
+                                  if (nextIdx !== null) {
+                                    e.preventDefault();
+                                    const nextGroup = LAUNCH_AGE_GROUPS[nextIdx];
+                                    setActiveTier(nextGroup.id);
+                                    setRevealedCheckKey(null);
+                                    document
+                                      .getElementById(`subject-tier-tab-${nextGroup.id}`)
+                                      ?.focus();
+                                  }
+                                }}
+                                className={`text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] focus-visible:ring-offset-2 ${
                                   isTierActive
                                     ? 'bg-[#315BE8] text-white border-[#315BE8]'
                                     : 'bg-[#F6F9FF] text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50'
@@ -606,7 +632,12 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
                       </div>
 
                       {/* Active Tier Learning Content */}
-                      <div className="rounded-xl bg-[#F6F9FF] border border-[#E6EBF2] p-5 space-y-4">
+                      <div
+                        id="subject-tier-tabpanel"
+                        role="tabpanel"
+                        aria-labelledby={`subject-tier-tab-${activeTier}`}
+                        className="rounded-xl bg-[#F6F9FF] border border-[#E6EBF2] p-5 space-y-4"
+                      >
                         <div className="space-y-1">
                           <div className="text-[11px] font-mono font-bold text-[#315BE8] uppercase">
                             Learning Objective · {activeTierDef.label} (
@@ -1108,6 +1139,28 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
               />
 
               <DigitalLogicLab initialTier={activeTier} />
+            </div>
+          </section>
+        )}
+
+        {/* =====================================================================
+            4G. INTERACTIVE ENGINEERING LAB — BRIDGE & TRUSS DESIGN EXPLORER (Engineering Only)
+           ===================================================================== */}
+        {subject.slug === 'engineering' && (
+          <section
+            id="bridge-truss-lab"
+            className="py-16 sm:py-24 bg-[#FAF9F6] border-b border-[#E6EBF2]"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+              <SectionHeading
+                index="LAB"
+                kicker="Interactive Engineering & Innovation Simulation"
+                kickerTone="accent"
+                title="Design, Load-Test & Analyze Bridge Trusses Live"
+                description="Compare triangular bridge geometries, inspect real calculated tension and compression member forces, verify support reactions and static equilibrium, and optimize safety factor, structural mass, and material cost across Explorer, Discoverer, and Innovator levels."
+              />
+
+              <BridgeTrussLab initialTier={activeTier} />
             </div>
           </section>
         )}

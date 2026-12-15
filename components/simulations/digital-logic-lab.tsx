@@ -28,6 +28,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type {AgeGroupId} from '@/lib/learning-taxonomy';
+import {useMotionSystem} from '@/components/motion/motion-provider';
 import {
   SimulationKnowledgeCheckList,
   SimulationLevelTabs,
@@ -84,9 +85,12 @@ export function DigitalLogicLab({
   // Step-by-step gate trace focus (null = show full circuit)
   const [activeTraceStep, setActiveTraceStep] = useState<number | null>(null);
 
-  // Accessibility & visual modes
-  const [reduceMotion, setReduceMotion] = useState<boolean>(false);
-  const [isSimplifiedMode, setIsSimplifiedMode] = useState<boolean>(false);
+  // Accessibility & visual modes (synced with global MotionProvider)
+  const {reduceMotion} = useMotionSystem();
+  const [simplifiedModeOverride, setSimplifiedModeOverride] = useState<
+    boolean | null
+  >(null);
+  const isSimplifiedMode = simplifiedModeOverride ?? reduceMotion;
 
   // Learning scaffolds (pre-prediction, interactive output prediction, hints, self-checks)
   const [prePredictions, setPrePredictions] = useState<
@@ -100,23 +104,6 @@ export function DigitalLogicLab({
   const [selectedChecks, setSelectedChecks] = useState<Record<string, string>>(
     {}
   );
-
-  // Respect OS reduced-motion preference deterministically after mount
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const apply = (matches: boolean) => {
-      setReduceMotion(matches);
-      if (matches) {
-        setIsSimplifiedMode(true);
-      }
-    };
-    apply(mq.matches);
-
-    const listener = (event: MediaQueryListEvent) => apply(event.matches);
-    mq.addEventListener('change', listener);
-    return () => mq.removeEventListener('change', listener);
-  }, []);
 
   const switchToTier = (nextTier: AgeGroupId) => {
     const nextGuide = DIGITAL_LOGIC_TIER_GUIDES[nextTier];
@@ -257,7 +244,7 @@ export function DigitalLogicLab({
             <button
               type="button"
               aria-pressed={isSimplifiedMode}
-              onClick={() => setIsSimplifiedMode((prev) => !prev)}
+              onClick={() => setSimplifiedModeOverride(!isSimplifiedMode)}
               className={`min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8] ${
                 isSimplifiedMode
                   ? 'bg-[#EAF8F7] text-[#0F766E] border-[#16A6A0]'

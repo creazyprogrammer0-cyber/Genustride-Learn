@@ -564,7 +564,7 @@ export function ForceRampStage({
                     key={step}
                     cx={f2(tx)}
                     cy={f2(ty)}
-                    r={4 - step * 0.8}
+                    r={f2(4 - step * 0.8)}
                     fill="#315BE8"
                   />
                 );

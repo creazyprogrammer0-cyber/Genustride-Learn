@@ -555,6 +555,8 @@ export const TOPIC_AGE_PROFILES: readonly TopicAgeProfile[] = [
         note: 'Structures stand safely when supporting reactions balance gravity and live loads.',
       },
     ],
+    calibrationNote:
+      'Bridge supports, triangle rigidity, and load comparisons fit Explorer (8–10); tension, compression, load paths, and reactions fit Discoverer (11–13); static equilibrium (ΣFx, ΣFy, ΣM), determinacy (m + r = 2j), axial stress (σ = F/A), and safety factors fit Innovator (14–16).',
   },
   {
     topicId: 'electronics',
@@ -2467,13 +2469,19 @@ export const CURRICULUM_TOPIC_SCAFFOLDS: readonly CurriculumTopicScaffold[] = [
     interactiveActivitySlots: [
       {
         id: 'slot-eng-truss-load-lab',
-        title: 'Interactive Truss Bridge Tension & Compression Lab',
+        title: 'Bridge & Truss Design Explorer',
         activityType: 'engineering-challenge',
         targetAgeGroups: ['explorer', 'discoverer', 'innovator'],
-        status: 'planned',
+        status: 'available',
+        existingHref: '/learn/engineering#bridge-truss-lab',
         summary:
-          'Place truss joints and load weights to visualize blue compression vs. red tension bars and buckling limits live.',
-        interactiveVariables: ['Truss Pattern (Warren / Pratt)', 'Mid-Span Load (N)', 'Span Length'],
+          'Compare determinate 2D bridge trusses (King-Post, Shallow/Deep Warren, Pratt, Howe) plus unstable and indeterminate diagnostic structures, inspecting live tension, compression, support reactions, axial stress, safety factors, mass, and cost.',
+        interactiveVariables: [
+          'Truss Geometry (King-Post / Warren / Pratt / Howe)',
+          'Material & Cross-Section Area (cm²)',
+          'Vertical & Horizontal Nodal Loads (kN)',
+          'Deck Load Placement',
+        ],
       },
       {
         id: 'slot-eng-fair-experiment-checklist',
