@@ -432,7 +432,7 @@ export default function HowItWorksPage() {
                         }}
                         className="w-full text-left p-3.5 rounded-xl bg-[#F6F9FF] hover:bg-[#EEF3FF] border border-[#E6EBF2] hover:border-[#315BE8]/40 transition-all flex items-center justify-between gap-3 group cursor-pointer"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
+                        <span className="flex items-center gap-3 min-w-0">
                           <span
                             className="font-mono text-xs font-bold px-2.5 py-1 rounded-md border shrink-0"
                             style={{
@@ -446,15 +446,15 @@ export default function HowItWorksPage() {
                           >
                             {stage.number}
                           </span>
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-[#17243B] group-hover:text-[#315BE8] transition-colors">
+                          <span className="block min-w-0">
+                            <span className="block text-sm font-bold text-[#17243B] group-hover:text-[#315BE8] transition-colors">
                               {stage.title}
-                            </div>
-                            <p className="text-xs text-[#64748B] truncate">
+                            </span>
+                            <span className="block text-xs text-[#64748B] truncate">
                               {stage.coreQuestions.join(' · ')}
-                            </p>
-                          </div>
-                        </div>
+                            </span>
+                          </span>
+                        </span>
                         <ArrowRight className="w-4 h-4 text-[#64748B] group-hover:text-[#315BE8] shrink-0" />
                       </button>
                     ))}

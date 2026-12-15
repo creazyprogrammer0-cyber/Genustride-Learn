@@ -75,20 +75,20 @@ export function RealWorldMethodsExplorer({
                   : 'bg-white/75 border-[#E6EBF2] hover:bg-white hover:border-[#315BE8]/40'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="flex items-center justify-between gap-2 mb-1.5">
                 <span className="font-mono tabular-nums text-xs font-semibold text-[#315BE8]">
                   Method {method.index}
                 </span>
                 <span className="text-xs text-[#16A6A0] font-medium">
                   {meta?.stageConnection}
                 </span>
-              </div>
-              <h3 className="text-lg font-bold text-[#17243B]">
+              </span>
+              <span className="block text-lg font-bold text-[#17243B]">
                 {method.title}
-              </h3>
-              <p className="mt-1 text-xs text-[#64748B] leading-relaxed">
+              </span>
+              <span className="block mt-1 text-xs text-[#64748B] leading-relaxed">
                 {method.description}
-              </p>
+              </span>
             </button>
           );
         })}

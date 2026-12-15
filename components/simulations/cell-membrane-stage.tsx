@@ -399,8 +399,8 @@ export function CellMembraneStage({
               />
               {!isSimplifiedMode && (
                 <ellipse
-                  cx={CELL_CX + radius * 0.32}
-                  cy={CELL_CY - radius * 0.24}
+                  cx={f2(CELL_CX + radius * 0.32)}
+                  cy={f2(CELL_CY - radius * 0.24)}
                   rx="13"
                   ry="6.5"
                   transform={`rotate(-22 ${f2(CELL_CX + radius * 0.32)} ${f2(CELL_CY - radius * 0.24)})`}

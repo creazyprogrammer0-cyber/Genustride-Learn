@@ -505,10 +505,7 @@ export function InteractiveBackground() {
         viewBox="0 0 1440 900"
         fill="none"
         preserveAspectRatio="none"
-        className="
-          absolute inset-x-0 top-[18vh] h-[72vh] w-full
-          opacity-[0.18] dark:opacity-[0.22]
-        "
+        className="absolute inset-x-0 top-[18vh] h-[72vh] w-full opacity-[0.18] dark:opacity-[0.22]"
       >
         {/* Subtle Reference Track */}
         <path

@@ -117,7 +117,7 @@ export function SimulationLevelTabs({
                 : 'bg-white text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/60 hover:bg-[#F6F9FF]'
             }`}
           >
-            <div className="flex items-baseline justify-between gap-2">
+            <span className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-bold whitespace-nowrap">
                 {group.label}
               </span>
@@ -128,14 +128,14 @@ export function SimulationLevelTabs({
               >
                 {group.ageRange}
               </span>
-            </div>
-            <div
-              className={`text-xs mt-0.5 truncate ${
+            </span>
+            <span
+              className={`block text-xs mt-0.5 truncate ${
                 isActive ? 'text-white/90' : 'text-[#475569]'
               }`}
             >
               {tierDescriptions[group.id]}
-            </div>
+            </span>
           </button>
         );
       })}

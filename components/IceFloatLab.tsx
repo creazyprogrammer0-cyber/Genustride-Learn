@@ -492,7 +492,7 @@ export function IceFloatLab({
                     : 'bg-white border-[#E6EBF2] hover:border-[#315BE8]/40 hover:bg-[#F6F9FF]/50'
                 }`}
               >
-                <div className="flex items-start gap-4">
+                <span className="flex items-start gap-4">
                   <span
                     className={`font-mono tabular-nums text-xs font-bold px-2.5 py-1 rounded-md shrink-0 mt-0.5 ${
                       isActive
@@ -503,34 +503,34 @@ export function IceFloatLab({
                     0{idx + 1}
                   </span>
 
-                  <div className="space-y-1.5 flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-base sm:text-lg font-bold text-[#17243B]">
+                  <span className="block space-y-1.5 flex-1">
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-base sm:text-lg font-bold text-[#17243B]">
                         {item.title}
-                      </h3>
+                      </span>
                       <span className="text-xs font-mono text-[#16A6A0] font-semibold">
                         Stage: {item.stageTag}
                       </span>
-                    </div>
+                    </span>
 
-                    <div className="text-xs font-semibold text-[#315BE8]">
+                    <span className="block text-xs font-semibold text-[#315BE8]">
                       {item.subtitle}
-                    </div>
+                    </span>
 
-                    <p className="text-sm text-[#64748B] leading-relaxed">
+                    <span className="block text-sm text-[#64748B] leading-relaxed">
                       {item.description}
-                    </p>
+                    </span>
 
                     {isActive && (
-                      <div className="pt-2.5 mt-2.5 border-t border-[#E6EBF2] text-xs text-[#17243B] font-medium">
+                      <span className="block pt-2.5 mt-2.5 border-t border-[#E6EBF2] text-xs text-[#17243B] font-medium">
                         <strong className="text-[#315BE8]">
                           Scientific Mechanism:{' '}
                         </strong>
                         {item.scientificNote}
-                      </div>
+                      </span>
                     )}
-                  </div>
-                </div>
+                  </span>
+                </span>
               </button>
             );
           })}
@@ -665,7 +665,7 @@ export function IceFloatLab({
                   <div className="h-2.5 w-full rounded-full bg-[#F6F9FF] border border-[#E6EBF2] overflow-hidden">
                     <div
                       style={{
-                        width: `${Math.min((effectiveIceDensity / 1.1) * 100, 100)}%`,
+                        width: `${Math.min((effectiveIceDensity / 1.1) * 100, 100).toFixed(2)}%`,
                       }}
                       className={`h-full rounded-full transition-all duration-300 ${
                         intuitionMode === 'hypothetical-dense-ice'
@@ -689,7 +689,7 @@ export function IceFloatLab({
                   <div className="h-2.5 w-full rounded-full bg-[#F6F9FF] border border-[#E6EBF2] overflow-hidden">
                     <div
                       style={{
-                        width: `${(waterDensity / 1.1) * 100}%`,
+                        width: `${((waterDensity / 1.1) * 100).toFixed(2)}%`,
                       }}
                       className="h-full rounded-full bg-[#16A6A0] transition-all duration-300"
                     />
@@ -715,10 +715,10 @@ export function IceFloatLab({
                       : 'bg-[#F6F9FF] border border-[#E6EBF2] text-[#17243B]'
                   }`}
                 >
-                  <div>Real H₂O (0.917 g/cm³)</div>
-                  <div className="text-[11px] opacity-85 font-normal">
+                  <span className="block">Real H₂O (0.917 g/cm³)</span>
+                  <span className="block text-[11px] opacity-85 font-normal">
                     Floats at top · Insulates lake life
-                  </div>
+                  </span>
                 </button>
 
                 <button
@@ -731,10 +731,10 @@ export function IceFloatLab({
                       : 'bg-[#F6F9FF] border border-[#E6EBF2] text-[#17243B]'
                   }`}
                 >
-                  <div>If Ice Were 1.050 g/cm³</div>
-                  <div className="text-[11px] opacity-85 font-normal">
+                  <span className="block">If Ice Were 1.050 g/cm³</span>
+                  <span className="block text-[11px] opacity-85 font-normal">
                     Sinks to bottom · Lake freezes solid
-                  </div>
+                  </span>
                 </button>
               </div>
             </div>

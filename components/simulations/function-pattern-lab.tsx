@@ -932,10 +932,10 @@ export function FunctionPatternLab({
                                 : 'bg-[#F6F9FF] text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50 font-semibold'
                             }`}
                           >
-                            <div>{preset.title}</div>
-                            <div className="font-mono text-[11px] opacity-80">
+                            <span className="block">{preset.title}</span>
+                            <span className="block font-mono text-[11px] opacity-80">
                               {formatLinearEquation(preset.rule)}
-                            </div>
+                            </span>
                           </button>
                         );
                       })}

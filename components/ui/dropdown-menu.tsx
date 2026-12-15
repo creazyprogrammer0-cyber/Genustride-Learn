@@ -176,8 +176,8 @@ export function DropdownMenu({
                       : 'hover:bg-[#F6F9FF] text-[#17243B]'
                   )}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                  <span className="block min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
                       <span
                         className={cn(
                           'text-sm font-semibold',
@@ -199,13 +199,13 @@ export function DropdownMenu({
                           </span>
                         </>
                       )}
-                    </div>
+                    </span>
                     {item.description && (
-                      <p className="mt-0.5 text-xs text-[#64748B] line-clamp-2 leading-relaxed">
+                      <span className="block mt-0.5 text-xs text-[#64748B] line-clamp-2 leading-relaxed">
                         {item.description}
-                      </p>
+                      </span>
                     )}
-                  </div>
+                  </span>
                   {isSelected && (
                     <Check
                       className="w-4 h-4 text-[#315BE8] shrink-0 mt-0.5"

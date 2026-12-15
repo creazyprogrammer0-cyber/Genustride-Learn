@@ -534,12 +534,12 @@ export function DigitalLogicLab({
                           : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#17243B] hover:border-[#315BE8]/60'
                       }`}
                     >
-                      <div className="text-left">
-                        <div className="text-xs font-bold">{labelText}</div>
-                        <div className="text-[11px] text-[#475569]">
+                      <span className="block text-left">
+                        <span className="block text-xs font-bold">{labelText}</span>
+                        <span className="block text-[11px] text-[#475569]">
                           {isOn ? 'Signal ON' : 'Signal OFF'}
-                        </div>
-                      </div>
+                        </span>
+                      </span>
                       <span
                         className={`font-mono text-base font-extrabold tabular-nums px-2.5 py-1 rounded-lg ${
                           isOn

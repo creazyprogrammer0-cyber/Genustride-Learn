@@ -87,7 +87,7 @@ export function IceFloatingWalkthrough({
                   : 'bg-white border-[#E6EBF2] hover:border-[#315BE8]/40 hover:bg-[#F6F9FF]/50'
               }`}
             >
-              <div className="flex items-start gap-4">
+              <span className="flex items-start gap-4">
                 <span
                   className={`font-mono tabular-nums text-xs font-bold px-2.5 py-1 rounded-md shrink-0 mt-0.5 ${
                     isActive
@@ -98,34 +98,34 @@ export function IceFloatingWalkthrough({
                   0{idx + 1}
                 </span>
 
-                <div className="space-y-1.5 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-base sm:text-lg font-bold text-[#17243B]">
+                <span className="block space-y-1.5 flex-1">
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-base sm:text-lg font-bold text-[#17243B]">
                       {item.title}
-                    </h3>
+                    </span>
                     <span className="text-xs font-mono text-[#16A6A0] font-semibold">
                       Stage: {item.stageTag}
                     </span>
-                  </div>
+                  </span>
 
-                  <div className="text-xs font-semibold text-[#315BE8]">
+                  <span className="block text-xs font-semibold text-[#315BE8]">
                     {item.subtitle}
-                  </div>
+                  </span>
 
-                  <p className="text-sm text-[#64748B] leading-relaxed">
+                  <span className="block text-sm text-[#64748B] leading-relaxed">
                     {item.description}
-                  </p>
+                  </span>
 
                   {isActive && (
-                    <div className="pt-2.5 mt-2.5 border-t border-[#E6EBF2] text-xs text-[#17243B] font-medium">
+                    <span className="block pt-2.5 mt-2.5 border-t border-[#E6EBF2] text-xs text-[#17243B] font-medium">
                       <strong className="text-[#315BE8]">
                         Scientific Mechanism:{' '}
                       </strong>
                       {item.scientificNote}
-                    </div>
+                    </span>
                   )}
-                </div>
-              </div>
+                </span>
+              </span>
             </button>
           );
         })}

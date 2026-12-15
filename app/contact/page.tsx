@@ -312,7 +312,7 @@ export default function ContactPage() {
                               : 'bg-white border-[#E6EBF2] hover:border-[#315BE8]/50'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center justify-between gap-2">
                             <span className="text-xs sm:text-sm font-bold text-[#17243B]">
                               {cat.label}
                             </span>
@@ -321,10 +321,10 @@ export default function ContactPage() {
                                 SELECTED
                               </span>
                             )}
-                          </div>
-                          <p className="text-xs text-[#64748B] mt-1">
+                          </span>
+                          <span className="block text-xs text-[#64748B] mt-1">
                             {cat.description}
-                          </p>
+                          </span>
                         </button>
                       );
                     })}

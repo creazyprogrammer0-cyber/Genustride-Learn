@@ -712,29 +712,29 @@ export default function ProjectsPage() {
                         : 'bg-white border-[#E6EBF2] hover:border-[#315BE8]/50'
                     }`}
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
+                    <span className="block space-y-2 w-full">
+                      <span className="flex items-center justify-between">
                         <span className="text-xs font-mono font-bold text-[#315BE8] uppercase">
                           {cat.shortLabel}
                         </span>
                         <span className="text-xs font-mono text-[#64748B]">
                           {count} {count === 1 ? 'Project' : 'Projects'}
                         </span>
-                      </div>
-                      <h3 className="text-base font-bold text-[#17243B]">
+                      </span>
+                      <span className="block text-base font-bold text-[#17243B]">
                         {cat.name}
-                      </h3>
-                      <p className="text-xs text-[#64748B] leading-relaxed">
+                      </span>
+                      <span className="block text-xs text-[#64748B] leading-relaxed">
                         {cat.description}
-                      </p>
-                    </div>
+                      </span>
+                    </span>
 
-                    <div className="pt-3 border-t border-[#E6EBF2] flex items-center justify-between text-xs font-semibold text-[#315BE8]">
+                    <span className="w-full pt-3 border-t border-[#E6EBF2] flex items-center justify-between text-xs font-semibold text-[#315BE8]">
                       <span>
                         {isSelected ? 'Showing Category' : 'Filter by Category'}
                       </span>
                       <Layers className="w-3.5 h-3.5" />
-                    </div>
+                    </span>
                   </button>
                 );
               })}

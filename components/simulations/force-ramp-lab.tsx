@@ -763,12 +763,12 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
                         : 'bg-white border-[#E6EBF2] text-[#17243B] hover:border-[#315BE8]/50'
                     }`}
                   >
-                    <div className="text-xs font-bold leading-snug">
+                    <span className="block text-xs font-bold leading-snug">
                       {activeTier === 'explorer'
                         ? surface.explorerLabel
                         : surface.label}
-                    </div>
-                    <div className="text-[11px] font-mono text-[#64748B] mt-0.5">
+                    </span>
+                    <span className="block text-[11px] font-mono text-[#64748B] mt-0.5">
                       {activeTier === 'explorer'
                         ? surface.roughnessLevel === 'very-smooth'
                           ? 'Very low friction'
@@ -780,7 +780,7 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
                         : surface.id === 'custom'
                           ? 'Manual sliders'
                           : `μ_s ${surface.muStatic.toFixed(2)} / μ_k ${surface.muKinetic.toFixed(2)}`}
-                    </div>
+                    </span>
                   </button>
                 );
               })}
@@ -911,14 +911,14 @@ export function ForceRampLab({initialTier = 'explorer'}: ForceRampLabProps) {
                           : 'bg-[#F6F9FF] text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50'
                       }`}
                     >
-                      <div className="text-xs font-bold">{preset.label}</div>
-                      <div
-                        className={`text-[10px] font-mono tabular-nums ${
+                      <span className="block text-xs font-bold">{preset.label}</span>
+                      <span
+                        className={`block text-[10px] font-mono tabular-nums ${
                           isActive ? 'text-white/85' : 'text-[#64748B]'
                         }`}
                       >
                         {preset.gravityMs2}
-                      </div>
+                      </span>
                     </button>
                   );
                 })}

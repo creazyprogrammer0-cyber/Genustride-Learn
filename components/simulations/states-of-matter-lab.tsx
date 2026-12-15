@@ -842,16 +842,16 @@ export function StatesOfMatterLab({
                             : 'bg-white text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50'
                         }`}
                       >
-                        <div className="text-xs sm:text-sm font-bold">
+                        <span className="block text-xs sm:text-sm font-bold">
                           {opt.label}
-                        </div>
-                        <div
-                          className={`text-[11px] font-mono tabular-nums ${
+                        </span>
+                        <span
+                          className={`block text-[11px] font-mono tabular-nums ${
                             isCurrent ? 'text-white/90' : 'text-[#64748B]'
                           }`}
                         >
                           {isDisabled ? 'Bypassed' : opt.tempNote}
-                        </div>
+                        </span>
                       </button>
                     );
                   })}
@@ -899,7 +899,7 @@ export function StatesOfMatterLab({
                             : 'bg-white text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50'
                         }`}
                       >
-                        <div className="inline-flex items-center justify-center gap-1 text-xs sm:text-sm font-semibold">
+                        <span className="inline-flex items-center justify-center gap-1 text-xs sm:text-sm font-semibold">
                           {opt.id === 'cool' && (
                             <Snowflake className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           )}
@@ -910,10 +910,10 @@ export function StatesOfMatterLab({
                             <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           )}
                           <span>{opt.label.split(' ')[0]}</span>
-                        </div>
-                        <div className="text-[11px] text-[#475569] mt-0.5">
+                        </span>
+                        <span className="block text-[11px] text-[#475569] mt-0.5">
                           {opt.shortHint}
-                        </div>
+                        </span>
                       </button>
                     );
                   })}
@@ -986,16 +986,16 @@ export function StatesOfMatterLab({
                           : 'bg-white text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50'
                       }`}
                     >
-                      <div className="text-xs font-bold">Standard (1.0 atm)</div>
-                      <div
-                        className={`text-[11px] ${
+                      <span className="block text-xs font-bold">Standard (1.0 atm)</span>
+                      <span
+                        className={`block text-[11px] ${
                           params.pressureRegime === 'standard'
                             ? 'text-white/90'
                             : 'text-[#475569]'
                         }`}
                       >
                         Solid → Liquid → Gas
-                      </div>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -1007,18 +1007,18 @@ export function StatesOfMatterLab({
                           : 'bg-white text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50'
                       }`}
                     >
-                      <div className="text-xs font-bold">
+                      <span className="block text-xs font-bold">
                         Low Pressure (0.0026 atm)
-                      </div>
-                      <div
-                        className={`text-[11px] ${
+                      </span>
+                      <span
+                        className={`block text-[11px] ${
                           params.pressureRegime === 'low-pressure'
                             ? 'text-white/90'
                             : 'text-[#475569]'
                         }`}
                       >
                         Sublimation &amp; Deposition
-                      </div>
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1133,12 +1133,12 @@ export function StatesOfMatterLab({
             onClick={() => setShowAssumptions((v) => !v)}
             className="w-full min-h-[44px] flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#FAF9F6] hover:bg-[#F6F9FF] border border-[#E6EBF2] text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315BE8]"
           >
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#17243B]">
+            <span className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#17243B]">
               <Info className="w-4 h-4 text-[#315BE8] shrink-0" aria-hidden="true" />
               <span>
                 Chemistry Model Assumptions &amp; Educational Simplifications
               </span>
-            </div>
+            </span>
             {showAssumptions ? (
               <ChevronUp className="w-4 h-4 text-[#64748B] shrink-0" aria-hidden="true" />
             ) : (

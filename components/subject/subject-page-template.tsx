@@ -464,7 +464,7 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
                             : 'bg-white hover:bg-[#F6F9FF]/60'
                         }`}
                       >
-                        <div className="flex items-start gap-3.5">
+                        <span className="flex items-start gap-3.5">
                           <span
                             className={`font-mono tabular-nums text-xs font-bold mt-0.5 ${
                               isSelected ? 'text-[#315BE8]' : 'text-[#64748B]'
@@ -472,8 +472,8 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
                           >
                             0{originalIdx + 1}
                           </span>
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="block space-y-1">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span
                                 className={`text-sm sm:text-base font-bold ${
                                   isSelected
@@ -488,19 +488,19 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
                                   · 3-Level Guide
                                 </span>
                               )}
-                            </div>
-                            <p className="text-xs text-[#64748B] line-clamp-1">
+                            </span>
+                            <span className="block text-xs text-[#64748B] line-clamp-1">
                               {topic.realLifeAnchor}
-                            </p>
+                            </span>
                             {topicProfile && (
-                              <div className="text-[11px] text-[#64748B]">
+                              <span className="block text-[11px] text-[#64748B]">
                                 {formatAgeGroupsLabel(
                                   topicProfile.applicableAgeGroups
                                 )}
-                              </div>
+                              </span>
                             )}
-                          </div>
-                        </div>
+                          </span>
+                        </span>
                         <span
                           className={`text-xs font-mono shrink-0 mt-0.5 ${
                             isSelected
@@ -587,18 +587,18 @@ export function SubjectPageTemplate({subject}: SubjectPageTemplateProps) {
                                     : 'bg-[#F6F9FF] text-[#17243B] border-[#E6EBF2] hover:border-[#315BE8]/50'
                                 }`}
                               >
-                                <div className="text-xs font-bold">
+                                <span className="block text-xs font-bold">
                                   {group.label}
-                                </div>
-                                <div
-                                  className={`text-[11px] font-mono ${
+                                </span>
+                                <span
+                                  className={`block text-[11px] font-mono ${
                                     isTierActive
                                       ? 'text-white/85'
                                       : 'text-[#64748B]'
                                   }`}
                                 >
                                   {group.ageRange}
-                                </div>
+                                </span>
                               </button>
                             );
                           })}

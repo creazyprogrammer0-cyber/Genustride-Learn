@@ -834,16 +834,16 @@ export function CellMembraneLab({
                         : 'bg-white border-[#E6EBF2] text-[#17243B] hover:border-[#0F766E]/60'
                     }`}
                   >
-                    <div className="text-xs font-bold leading-snug">
+                    <span className="block text-xs font-bold leading-snug">
                       {activeTier === 'explorer'
                         ? preset.explorerLabel
                         : preset.label}
-                    </div>
-                    <div className="text-[11px] font-mono text-[#475569] mt-0.5">
+                    </span>
+                    <span className="block text-[11px] font-mono text-[#475569] mt-0.5">
                       {preset.id === 'custom'
                         ? 'Set sliders below'
                         : `${preset.outsideSolutePct.toFixed(1)}% solute outside`}
-                    </div>
+                    </span>
                   </button>
                 );
               })}
@@ -954,14 +954,14 @@ export function CellMembraneLab({
                         : 'bg-white border-[#E6EBF2] text-[#17243B] hover:border-[#315BE8]/50'
                     }`}
                   >
-                    <div className="text-xs font-bold leading-snug">
+                    <span className="block text-xs font-bold leading-snug">
                       {activeTier === 'explorer'
                         ? preset.explorerLabel
                         : preset.label}
-                    </div>
-                    <div className="text-[11px] text-[#475569] mt-0.5 leading-snug">
+                    </span>
+                    <span className="block text-[11px] text-[#475569] mt-0.5 leading-snug">
                       {preset.description}
-                    </div>
+                    </span>
                   </button>
                 );
               })}
